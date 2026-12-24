@@ -34,17 +34,61 @@ import {
   resolveSmartCatalogAroma,
 } from '@/data/spirit-flavor-taxonomy';
 
-export const GEMINI_MODEL_CANDIDATES = [
-  process.env.NEXT_PUBLIC_GEMINI_MODEL,
+export type AiModelPreference = 'detailed' | 'fast';
+
+export const GEMINI_MODEL_PREFERENCE_KEY = 'aqua_gemini_model_preference';
+
+export const GEMINI_DETAILED_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3-flash',
+  'gemini-3-flash-preview',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
-  'gemini-3.6-flash',
-  'gemini-3.7-flash',
-  'gemini-3.5-flash',
-  'gemini-3-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
-].filter((m): m is string => typeof m === 'string' && m.trim().length > 0);
+] as const;
+
+export const GEMINI_FAST_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-3-flash',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+] as const;
+
+export function getStoredAiModelPreference(): AiModelPreference {
+  if (typeof window === 'undefined') return 'detailed';
+  try {
+    const raw = localStorage.getItem(GEMINI_MODEL_PREFERENCE_KEY);
+    return raw === 'fast' ? 'fast' : 'detailed';
+  } catch {
+    return 'detailed';
+  }
+}
+
+export function setStoredAiModelPreference(preference: AiModelPreference): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(GEMINI_MODEL_PREFERENCE_KEY, preference);
+    window.dispatchEvent(new Event('aqua_ai_preference_changed'));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function getModelCandidates(preference?: AiModelPreference): string[] {
+  const activePref = preference ?? getStoredAiModelPreference();
+  const baseList = activePref === 'fast' ? GEMINI_FAST_MODELS : GEMINI_DETAILED_MODELS;
+  const envModel = process.env.NEXT_PUBLIC_GEMINI_MODEL;
+  const combined = [
+    ...(typeof envModel === 'string' && envModel.trim().length > 0 ? [envModel.trim()] : []),
+    ...baseList,
+  ];
+  return Array.from(new Set(combined));
+}
+
+export const GEMINI_MODEL_CANDIDATES = getModelCandidates('detailed');
 
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -86,6 +130,7 @@ export interface SpiritAnalysisOptions {
   language?: 'DE' | 'EN';
   includeTastingNotes?: boolean;
   customKey?: string;
+  modelPreference?: AiModelPreference;
 }
 
 // ─── Key Management (BYOK - Bring Your Own Key) ────────────────────────────
@@ -236,38 +281,46 @@ function buildSystemPrompt(language: 'DE' | 'EN' = 'DE', includeTastingNotes = t
   "characteristics": ["Cask Strength", "Non-Chill Filtered", "Peated"],
   "colour": "Deep Gold",
   "glance": ["Oily", "Viscous"],
-  "noseNotes": "Kräftiger Torfrauch mit dunklen Rosinen, Leder und intensivem Espresso.",
-  "tasteNotes": "Süße Sherrynoten explodieren in intensivem Rauch, winterlichen Gewürzen und Teer.",
-  "finishNotes": "Langanhaltend, wärmend und tief torfig mit verbleibender Zartbitterschokolade.",
+  "noseNotes": "Kräftiger Torfrauch mit dunklen Rosinen, altem Sattelleder und frisch geröstetem Espresso. Dahinter entfalten sich warme Vanille, gesalzenes Karamell und feine maritime Gischt.",
+  "tasteNotes": "Öliger, kraftvoller Antritt mit süßen Oloroso-Sherrynoten, die sich in intensivem Lagerfeuerrauch, winterlichen Gewürzen und dunkler Schokolade ausbreiten. Am Gaumen verbinden sich würzige Eiche, schwarzer Pfeffer und geröstete Walnuss.",
+  "finishNotes": "Langanhaltend, tief wärmend und vielschichtig torfig mit anhaltender Zartbitterschokolade, feiner Meersalznote und trockener Eichenwürze im Nachklang.",
   "finishDuration": "Very Long",
-  "finishCharacter": ["Warming", "Peated", "Smoky"],
-  "servingNotes": "Pur bei Raumtemperatur genießen; wenige Tropfen Quellwasser öffnen die fruchtigen Sherrynoten.",
+  "finishCharacter": ["Warming", "Peated", "Smoky", "Spicy"],
+  "servingNotes": "Pur bei Raumtemperatur im Nosing-Glas genießen; wenige Tropfen stilles Quellwasser öffnen die fruchtigen Sherry- und Karamellnoten.",
   "barRole": ["Showcase Bottle", "Buy Again"],
-  "suggestedNoseTags": ["Torfrauch", "Rosine", "Leder", "Kaffee"],
-  "suggestedTasteTags": ["Sherry", "Rauch", "Zartbitterschokolade", "Eichenwürze"],
+  "suggestedNoseTags": ["Torf", "Rosine", "Leder", "Espresso", "Vanille", "Salz"],
+  "suggestedTasteTags": ["Sherry", "Rauch", "Schokolade", "Eiche", "Pfeffer", "Walnuss"],
   "suggestedNoseTagDimensions": {
-    "Torfrauch": "peaty",
+    "Torf": "peaty",
     "Rosine": "winey",
     "Leder": "feinty",
-    "Kaffee": "cereal"
+    "Espresso": "chocolate",
+    "Vanille": "cereal",
+    "Salz": "sulphury"
   },
   "suggestedTasteTagDimensions": {
     "Sherry": "winey",
     "Rauch": "peaty",
-    "Zartbitterschokolade": "chocolate",
-    "Eichenwürze": "woody"
+    "Schokolade": "chocolate",
+    "Eiche": "woody",
+    "Pfeffer": "spicy",
+    "Walnuss": "nutty"
   },
   "noseTagIntensities": {
-    "Torfrauch": 9,
-    "Rosine": 7,
+    "Torf": 9,
+    "Rosine": 8,
     "Leder": 6,
-    "Kaffee": 5
+    "Espresso": 6,
+    "Vanille": 5,
+    "Salz": 5
   },
   "tasteTagIntensities": {
     "Sherry": 8,
     "Rauch": 9,
-    "Zartbitterschokolade": 7,
-    "Eichenwürze": 6
+    "Schokolade": 7,
+    "Eiche": 7,
+    "Pfeffer": 6,
+    "Walnuss": 5
   },
   "noseProfile": {
     "fruity": 4,
@@ -312,38 +365,46 @@ function buildSystemPrompt(language: 'DE' | 'EN' = 'DE', includeTastingNotes = t
   "characteristics": ["Cask Strength", "Non-Chill Filtered", "Peated"],
   "colour": "Deep Gold",
   "glance": ["Oily", "Viscous"],
-  "noseNotes": "Rich peat smoke with dark raisins, leather and espresso.",
-  "tasteNotes": "Sweet sherry notes exploding into intense smoke, winter spices and tar.",
-  "finishNotes": "Long, warming and deeply peaty with lingering dark chocolate.",
+  "noseNotes": "Rich peat smoke with dark raisins, worn saddle leather and freshly roasted espresso. Underneath, warm vanilla, salted caramel and subtle sea spray unfold.",
+  "tasteNotes": "Oily, full-bodied entry with sweet Oloroso sherry exploding into campfire smoke, winter baking spices and dark chocolate. Toasted oak, cracked black pepper and roasted walnut build across the mid-palate.",
+  "finishNotes": "Very long, deeply warming and complex with lingering dark chocolate, maritime brine and dry oak spice.",
   "finishDuration": "Very Long",
-  "finishCharacter": ["Warming", "Peated", "Smoky"],
-  "servingNotes": "Enjoy neat at room temperature; add a few drops of spring water to open sherry notes.",
+  "finishCharacter": ["Warming", "Peated", "Smoky", "Spicy"],
+  "servingNotes": "Enjoy neat at room temperature in a nosing glass; add a few drops of spring water to open the sherry and caramel layers.",
   "barRole": ["Showcase Bottle", "Buy Again"],
-  "suggestedNoseTags": ["Peat Smoke", "Raisin", "Leather", "Coffee"],
-  "suggestedTasteTags": ["Sherry", "Smoke", "Dark Chocolate", "Oak Spice"],
+  "suggestedNoseTags": ["Peat", "Raisin", "Leather", "Espresso", "Vanilla", "Salt"],
+  "suggestedTasteTags": ["Sherry", "Smoke", "Chocolate", "Oak", "Pepper", "Walnut"],
   "suggestedNoseTagDimensions": {
-    "Peat Smoke": "peaty",
+    "Peat": "peaty",
     "Raisin": "winey",
     "Leather": "feinty",
-    "Coffee": "cereal"
+    "Espresso": "chocolate",
+    "Vanilla": "cereal",
+    "Salt": "sulphury"
   },
   "suggestedTasteTagDimensions": {
     "Sherry": "winey",
     "Smoke": "peaty",
-    "Dark Chocolate": "chocolate",
-    "Oak Spice": "woody"
+    "Chocolate": "chocolate",
+    "Oak": "woody",
+    "Pepper": "spicy",
+    "Walnut": "nutty"
   },
   "noseTagIntensities": {
-    "Peat Smoke": 9,
-    "Raisin": 7,
+    "Peat": 9,
+    "Raisin": 8,
     "Leather": 6,
-    "Coffee": 5
+    "Espresso": 6,
+    "Vanilla": 5,
+    "Salt": 5
   },
   "tasteTagIntensities": {
     "Sherry": 8,
     "Smoke": 9,
-    "Dark Chocolate": 7,
-    "Oak Spice": 6
+    "Chocolate": 7,
+    "Oak": 7,
+    "Pepper": 6,
+    "Walnut": 5
   },
   "noseProfile": {
     "fruity": 4,
@@ -412,20 +473,20 @@ Rules for field mapping:
 - "finishDuration" MUST be one of: ${JSON.stringify(SPIRIT_FINISH_DURATIONS)}.
 - "finishCharacter" CAN include values from: ${JSON.stringify(SPIRIT_FINISH_CHARACTERS)}.
 - "barRole" CAN include values from: ${JSON.stringify(SPIRIT_BAR_ROLES)}.
-- "suggestedNoseTags": 3-6 individual aroma descriptors${isGerman ? ' auf Deutsch (z. B. "Torfrauch", "Vanille", "Getrocknete Feige", "Jod", "Grüner Apfel")' : ' (e.g. "Peat Smoke", "Vanilla", "Dried Fig", "Iodine", "Green Apple")'}.
-- "suggestedTasteTags": 3-6 individual palate descriptors${isGerman ? ' auf Deutsch (z. B. "Sherry", "Salzkaramell", "Zartbitterschokolade", "Eichenwürze")' : ' (e.g. "Sherry", "Salted Caramel", "Dark Chocolate", "Oak Spice")'}.
-- "suggestedNoseTagDimensions": Object mapping each suggested nose tag to its canonical SWRI flavor dimension ("fruity" | "floral" | "spicy" | "cereal" | "peaty" | "sulphury" | "feinty" | "woody" | "winey" | "nutty" | "chocolate").
-- "suggestedTasteTagDimensions": Object mapping each suggested taste tag to its canonical SWRI flavor dimension ("fruity" | "floral" | "spicy" | "cereal" | "peaty" | "sulphury" | "feinty" | "woody" | "winey" | "nutty" | "chocolate").
-- "noseTagIntensities": Object mapping each suggested nose tag to its perceived sensory intensity (integer 1 to 10).
-- "tasteTagIntensities": Object mapping each suggested taste tag to its perceived sensory intensity (integer 1 to 10).
-- "noseProfile": Estimated 11-dimension SWRI sensory profile for nose (integers 0 to 10 for: fruity, floral, spicy, cereal, peaty, sulphury, feinty, nutty, woody, winey, chocolate).
-- "tasteProfile": Estimated 11-dimension SWRI sensory profile for taste/palate (integers 0 to 10 for: fruity, floral, spicy, cereal, peaty, sulphury, feinty, nutty, woody, winey, chocolate).
+- "suggestedNoseTags": 5-8 DISTINCT, non-overlapping aroma descriptors${isGerman ? ' auf Deutsch (z. B. "Torf", "Vanille", "Feige", "Jod", "Apfel", "Karamell")' : ' (e.g. "Peat", "Vanilla", "Fig", "Iodine", "Apple", "Caramel")'}. Do NOT output synonyms or variants of the same aroma (e.g. do not list both "Torf" and "Torfrauch" in the same list) — cover the full layered breadth of the nose across multiple aroma families!
+- "suggestedTasteTags": 5-8 DISTINCT, non-overlapping palate descriptors${isGerman ? ' auf Deutsch (z. B. "Sherry", "Karamell", "Schokolade", "Eiche", "Pfeffer", "Walnuss")' : ' (e.g. "Sherry", "Caramel", "Chocolate", "Oak", "Pepper", "Walnut")'}. Cover primary, mid-palate, and finish-bridge flavors without duplicating synonyms!
+- "suggestedNoseTagDimensions": Object mapping EVERY suggested nose tag to its canonical SWRI flavor dimension ("fruity" | "floral" | "spicy" | "cereal" | "peaty" | "sulphury" | "feinty" | "woody" | "winey" | "nutty" | "chocolate").
+- "suggestedTasteTagDimensions": Object mapping EVERY suggested taste tag to its canonical SWRI flavor dimension ("fruity" | "floral" | "spicy" | "cereal" | "peaty" | "sulphury" | "feinty" | "woody" | "winey" | "nutty" | "chocolate").
+- "noseTagIntensities": Object mapping EVERY suggested nose tag to its nuanced perceived sensory intensity (integer 1 to 10 — differentiate dominant notes 8-10, supporting notes 5-7, subtle nuances 2-4).
+- "tasteTagIntensities": Object mapping EVERY suggested taste tag to its nuanced perceived sensory intensity (integer 1 to 10 — differentiate dominant notes 8-10, supporting notes 5-7, subtle nuances 2-4).
+- "noseProfile": Complete, nuanced 11-dimension SWRI sensory profile for nose (integers 0 to 10 for all 11 axes: fruity, floral, spicy, cereal, peaty, sulphury, feinty, nutty, woody, winey, chocolate).
+- "tasteProfile": Complete, nuanced 11-dimension SWRI sensory profile for taste/palate (integers 0 to 10 for all 11 axes: fruity, floral, spicy, cereal, peaty, sulphury, feinty, nutty, woody, winey, chocolate).
 
 ${
   includeTastingNotes
     ? isGerman
-      ? 'Gib stimmungsvolle, authentische Brennerei-Verkostungsnotizen für noseNotes, tasteNotes und finishNotes (den geschmacklichen Nachklang) auf Deutsch an. Schätze realistische Intensitätswerte (1-10) für noseTagIntensities, tasteTagIntensities sowie das 11-Achsen-Profil (noseProfile, tasteProfile) ein.'
-      : 'Provide evocative, authentic official distillery tasting notes for noseNotes, tasteNotes, and finishNotes (the sensory finish on palate). Estimate realistic sensory intensities (1-10) for noseTagIntensities, tasteTagIntensities, and the 11-axis profile (noseProfile, tasteProfile).'
+      ? 'Gib detaillierte, vielschichtige und authentische Brennerei-Verkostungsnotizen (jeweils 2-3 ausformulierte Sätze) für noseNotes, tasteNotes und finishNotes (den geschmacklichen Nachklang) auf Deutsch an. Liefere stets 5-8 klar unterscheidbare Aromen jeweils für Nase und Geschmack, realistisch abgestufte Intensitätswerte (1-10) für jeden einzelnen Tag sowie ein differenziertes 11-Achsen-Profil (noseProfile, tasteProfile), Mundgefühl (glance) und Abgangscharakter (finishCharacter).'
+      : 'Provide detailed, layered, and authentic official distillery tasting notes (2-3 rich sentences each) for noseNotes, tasteNotes, and finishNotes (the sensory finish on palate). Always supply 5-8 distinct aromas each for nose and palate, realistically graduated intensities (1-10) for every tag, plus a nuanced 11-axis profile (noseProfile, tasteProfile), mouthfeel (glance), and finish character (finishCharacter).'
     : isGerman
       ? 'Lasse noseNotes, tasteNotes, finishNotes, suggestedNoseTags, suggestedTasteTags, Tag-Intensitäten und Profile leer oder prägnant und konzentriere dich primär auf die sachlichen Metadaten.'
       : 'Leave noseNotes, tasteNotes, finishNotes, suggestedNoseTags, suggestedTasteTags, tag intensities, and profiles empty or concise, focusing primarily on factual metadata.'
@@ -787,12 +848,15 @@ export function formatLocalizedAiError(
 async function executeGeminiContentRequest(
   apiKey: string,
   payload: Record<string, unknown>,
-  language: 'DE' | 'EN' = 'DE'
+  language: 'DE' | 'EN' = 'DE',
+  modelPreference?: AiModelPreference
 ): Promise<string> {
+  const candidates = getModelCandidates(modelPreference);
   let lastError = '';
   let lastStatus: number | undefined = undefined;
+  let hitRateLimit = false;
 
-  for (const model of GEMINI_MODEL_CANDIDATES) {
+  for (const model of candidates) {
     try {
       const url = `${GEMINI_BASE_URL}/${model}:generateContent`;
       const response = await fetch(url, {
@@ -805,7 +869,11 @@ async function executeGeminiContentRequest(
       });
 
       if (response.status === 429) {
-        throw new Error(formatLocalizedAiError('Rate Limit', 429, language));
+        // Free-tier quotas are tracked per model family — seamlessly fall back to the next candidate model
+        hitRateLimit = true;
+        lastError = 'Rate Limit';
+        lastStatus = 429;
+        continue;
       }
 
       if (response.status === 400 || response.status === 401 || response.status === 403) {
@@ -854,6 +922,10 @@ async function executeGeminiContentRequest(
       }
       throw new Error(formatLocalizedAiError(errMsg, lastStatus, language));
     }
+  }
+
+  if (hitRateLimit) {
+    throw new Error(formatLocalizedAiError('Rate Limit', 429, language));
   }
 
   throw new Error(
@@ -905,10 +977,11 @@ export async function analyzeSpiritFromText(
       ],
       generationConfig: {
         response_mime_type: 'application/json',
-        temperature: 0.2,
+        temperature: 0.3,
       },
     },
-    language
+    language,
+    options.modelPreference
   );
 
   if (!rawText) {
@@ -990,10 +1063,11 @@ export async function analyzeSpiritFromImage(
       ],
       generationConfig: {
         response_mime_type: 'application/json',
-        temperature: 0.2,
+        temperature: 0.3,
       },
     },
-    language
+    language,
+    options.modelPreference
   );
 
   if (!rawText) {

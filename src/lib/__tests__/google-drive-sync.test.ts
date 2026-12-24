@@ -16,6 +16,8 @@ vi.mock('@/lib/db', () => ({
   db: {
     journals: {
       put: vi.fn().mockResolvedValue('j-test-1'),
+      update: vi.fn().mockResolvedValue(1),
+      delete: vi.fn().mockResolvedValue(undefined),
       toArray: vi.fn().mockResolvedValue([
         {
           id: 'j-1',
@@ -32,6 +34,7 @@ vi.mock('@/lib/db', () => ({
     },
     spirits: {
       put: vi.fn().mockResolvedValue('s-test-1'),
+      delete: vi.fn().mockResolvedValue(undefined),
       toArray: vi.fn().mockResolvedValue([
         {
           id: 's-1',
@@ -52,6 +55,9 @@ vi.mock('@/lib/db', () => ({
         },
       ]),
       where: vi.fn().mockReturnValue({
+        equals: vi.fn().mockReturnValue({
+          delete: vi.fn().mockResolvedValue(0),
+        }),
         anyOf: vi.fn().mockReturnValue({
           toArray: vi.fn().mockResolvedValue([]),
         }),
@@ -175,8 +181,9 @@ describe('Google Drive Sync Engine & Rogue-File Guards', () => {
       // Missing name
       expect(isValidSpiritData({ id: '2', spiritType: 'Single Malt Scotch' })).toBe(false);
 
-      // Invalid spirit type
-      expect(isValidSpiritData({ id: '3', name: 'Vodka', spiritType: 'AlienLiquid' })).toBe(false);
+      // Empty or oversized spirit type
+      expect(isValidSpiritData({ id: '3', name: 'Vodka', spiritType: '   ' })).toBe(false);
+      expect(isValidSpiritData({ id: '3b', name: 'Vodka', spiritType: 'X'.repeat(151) })).toBe(false);
 
       // Invalid ABV percentage (>100)
       expect(isValidSpiritData({
@@ -569,6 +576,285 @@ describe('Google Drive Sync Engine & Rogue-File Guards', () => {
       expect(result.lastSyncedAt).toBeDefined();
 
       vi.restoreAllMocks();
+    });
+
+    it('pulls legacy alpha spirit with string glance, custom spiritType/glance, migrates valid legacy file, and does NOT delete invalid files', async () => {
+      const { performGoogleDriveSync } = await import('../google-drive-sync');
+      const { db } = await import('@/lib/db');
+
+      const deletedFileIds: string[] = [];
+      const uploadedBodies: Array<{ url: string; method?: string; body?: unknown }> = [];
+
+      const mockFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        const decodedUrl = decodeURIComponent(url);
+        const method = init?.method || 'GET';
+
+        if (method === 'DELETE') {
+          deletedFileIds.push(url);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        }
+
+        if (url.includes('/upload/drive/v3/files')) {
+          uploadedBodies.push({ url, method, body: init?.body });
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ id: 'uploaded-file-id' }) });
+        }
+
+        // Root folder lookup
+        if (decodedUrl.includes("name='Aqua Vitaeum'")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ files: [{ id: 'root-folder-id', name: 'Aqua Vitaeum' }] }),
+          });
+        }
+
+        // Subfolders in root
+        if (
+          decodedUrl.includes("mimeType='application/vnd.google-apps.folder'") &&
+          decodedUrl.includes("'root-folder-id' in parents")
+        ) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                files: [
+                  {
+                    id: 'journal-folder-1',
+                    name: 'Islay Malts',
+                    mimeType: 'application/vnd.google-apps.folder',
+                    modifiedTime: '2026-01-01T00:00:00.000Z',
+                  },
+                ],
+              }),
+          });
+        }
+
+        // Files in root (no _deletions.json)
+        if (decodedUrl.includes("'root-folder-id' in parents")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ files: [] }),
+          });
+        }
+
+        // Files in journal folder: canonical alpha note + legacy named alpha note + rogue JSON file
+        if (decodedUrl.includes("'journal-folder-1' in parents")) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                files: [
+                  {
+                    id: 'meta-1',
+                    name: '_journal.json',
+                    mimeType: 'application/json',
+                    modifiedTime: '2026-01-01T00:00:00.000Z',
+                  },
+                  {
+                    id: 'alpha-canonical-file',
+                    name: 'spirit_new-1734567890123.json',
+                    mimeType: 'application/json',
+                    modifiedTime: '2026-02-01T00:00:00.000Z',
+                  },
+                  {
+                    id: 'alpha-legacy-named-file',
+                    name: 'Ardbeg - Ten.json',
+                    mimeType: 'application/json',
+                    modifiedTime: '2026-01-15T00:00:00.000Z',
+                  },
+                  {
+                    id: 'rogue-user-file',
+                    name: 'notes-other-app.json',
+                    mimeType: 'application/json',
+                    modifiedTime: '2026-01-20T00:00:00.000Z',
+                  },
+                ],
+              }),
+          });
+        }
+
+        if (url.includes('/files/meta-1?alt=media')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 'j-1',
+                name: 'Islay Malts',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              }),
+          });
+        }
+
+        if (url.includes('/files/alpha-canonical-file?alt=media')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 'new-1734567890123',
+                journalId: 'j-1',
+                spiritType: 'Single Malt', // custom free-text spiritType
+                name: 'Lagavulin 8',
+                distillery: 'Lagavulin',
+                region: 'Islay',
+                abv: 48,
+                dateTasted: '2026-01-10',
+                rating100: 88,
+                starRating: 4.5,
+                colour: 'Gold',
+                glance: 'Smooth', // legacy string glance!
+                finishNotes: 'Crisp peat',
+                flavorTags: ['Peat'],
+              }),
+          });
+        }
+
+        if (url.includes('/files/alpha-legacy-named-file?alt=media')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 'new-1734567890555',
+                journalId: 'j-1',
+                spiritType: 'Single Malt Scotch',
+                name: 'Ardbeg 10',
+                distillery: 'Ardbeg',
+                region: 'Islay',
+                abv: 46,
+                dateTasted: '2026-01-05',
+                rating100: 91,
+                starRating: 4.5,
+                colour: 'Straw',
+                glance: 'Oily', // legacy string glance!
+                finishNotes: 'Long smoky finish',
+                flavorTags: ['Peat Smoke'],
+              }),
+          });
+        }
+
+        if (url.includes('/files/rogue-user-file?alt=media')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ arbitrary: 'unrelated user json' }),
+          });
+        }
+
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ files: [] }) });
+      });
+
+      vi.stubGlobal('fetch', mockFetch);
+      vi.mocked(db.spirits.put).mockClear();
+
+      const stats = await performGoogleDriveSync('mock-access-token');
+
+      // Both alpha spirits were pulled and normalized (glance -> string[])
+      expect(stats.pulledSpirits).toBe(2);
+      // Only the truly unrecognized rogue file was skipped
+      expect(stats.skippedInvalidFiles).toBe(1);
+      // Valid legacy named file was migrated and its old duplicate removed,
+      // while the unrecognized rogue file was NOT deleted!
+      expect(deletedFileIds.some((u) => u.includes('alpha-legacy-named-file'))).toBe(true);
+      expect(deletedFileIds.some((u) => u.includes('rogue-user-file'))).toBe(false);
+
+      const savedCanonical = vi.mocked(db.spirits.put).mock.calls.find(
+        (call) => call[0].id === 'new-1734567890123'
+      )?.[0];
+      expect(savedCanonical).toBeDefined();
+      expect(savedCanonical?.glance).toEqual(['Smooth']);
+      expect(savedCanonical?.spiritType).toBe('Single Malt');
+
+      const savedLegacyNamed = vi.mocked(db.spirits.put).mock.calls.find(
+        (call) => call[0].id === 'new-1734567890555'
+      )?.[0];
+      expect(savedLegacyNamed).toBeDefined();
+      expect(savedLegacyNamed?.glance).toEqual(['Oily']);
+
+      // Canonical file for migrated legacy note was uploaded
+      expect(
+        uploadedBodies.some((req) => String(req.body).includes('spirit_new-1734567890555.json'))
+      ).toBe(true);
+
+      vi.restoreAllMocks();
+    });
+
+    it('imports legacy alpha backup JSON with string glance losslessly', async () => {
+      const { importLocalBackupFile } = await import('../google-drive-sync');
+      const legacyBackup = {
+        version: 2,
+        exportedAt: '2026-01-10T00:00:00.000Z',
+        journals: [
+          {
+            id: 'default-compendium',
+            name: 'My Journal',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        spirits: [
+          {
+            id: 'new-1734567890777',
+            journalId: 'default-compendium',
+            spiritType: 'Single Malt',
+            name: 'Glenfarclas 15',
+            distillery: 'Glenfarclas',
+            region: 'Speyside',
+            abv: 46,
+            dateTasted: '2026-01-08',
+            rating100: 90,
+            starRating: 4.5,
+            colour: 'Amber',
+            glance: 'Smooth',
+            finishNotes: 'Sherry oak',
+            flavorTags: ['Sherry'],
+          },
+        ],
+      };
+
+      const file = createMockFile(JSON.stringify(legacyBackup), 'legacy-backup.json');
+      const result = await importLocalBackupFile(file);
+      expect(result.importedJournals).toBe(1);
+      expect(result.importedSpirits).toBe(1);
+    });
+
+    it('restores custom aromas from v4 full backup file via AromaCatalogMerger', async () => {
+      const { importLocalBackupFile } = await import('../google-drive-sync');
+      const { aromaCatalogStore } = await import('../aroma-catalog-store');
+
+      aromaCatalogStore.setCustomFlavors([]);
+
+      const v4Backup = {
+        version: 4,
+        exportedAt: '2026-08-20T00:00:00.000Z',
+        journals: [],
+        spirits: [],
+        aromaCatalog: {
+          version: 1,
+          updatedAt: '2026-08-20T00:00:00.000Z',
+          customFlavors: [
+            {
+              id: 'custom_backup_bergamot',
+              name: 'Kandierte Bergamotte',
+              emoji: '🍋',
+              radarDimension: 'fruity',
+              categoryId: 'fruchtig',
+              updatedAt: '2026-08-20T00:00:00.000Z',
+            },
+          ],
+          standardOverrides: {},
+          customCategories: [],
+          customSubcategories: [],
+          deletedDefaultSubcategories: {},
+        },
+      };
+
+      const file = createMockFile(JSON.stringify(v4Backup), 'v4-backup.json');
+      await importLocalBackupFile(file);
+
+      expect(
+        aromaCatalogStore.getCustomFlavors().some((f) => f.id === 'custom_backup_bergamot')
+      ).toBe(true);
+
+      // Clean up after test
+      aromaCatalogStore.setCustomFlavors([]);
     });
   });
 });

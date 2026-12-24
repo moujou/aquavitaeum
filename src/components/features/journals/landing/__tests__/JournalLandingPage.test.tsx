@@ -70,7 +70,11 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Uncasking/i)).toBeDefined();
+    const status = screen.getByRole('status');
+    expect(status).toBeDefined();
+    expect(status.textContent).toMatch(
+      /Uncorking the bottle|Pouring a dram|Swirling the nosing glass|Letting the spirit breathe|Drawing a cask sample|Unlocking the cellar|Opening the tasting ledger/i
+    );
   });
 
   it('renders NoteEmptyState with Scan Button when AI key is present', () => {

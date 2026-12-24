@@ -7,6 +7,13 @@ export const TRANSLATIONS = {
     appTitle: 'Aqua Vitaeum',
     appSubtitle: 'Fine Spirits Journal',
     uncasking: 'Uncasking…',
+    loadingPhrase1: 'Uncorking the bottle…',
+    loadingPhrase2: 'Pouring a dram…',
+    loadingPhrase3: 'Swirling the nosing glass…',
+    loadingPhrase4: 'Letting the spirit breathe…',
+    loadingPhrase5: 'Drawing a cask sample…',
+    loadingPhrase6: 'Unlocking the cellar…',
+    loadingPhrase7: 'Opening the tasting ledger…',
     inJournal: 'in journal',
 
     // Collection Sidebar
@@ -506,6 +513,13 @@ export const TRANSLATIONS = {
     appTitle: 'Aqua Vitaeum',
     appSubtitle: 'Edelspirituosen Journal',
     uncasking: 'Öffne Fass…',
+    loadingPhrase1: 'Entkorke Flasche…',
+    loadingPhrase2: 'Gieße einen Dram ein…',
+    loadingPhrase3: 'Schwenke das Nosing-Glas…',
+    loadingPhrase4: 'Lasse den Whisky atmen…',
+    loadingPhrase5: 'Ziehe eine Fassprobe…',
+    loadingPhrase6: 'Öffne den Fasskeller…',
+    loadingPhrase7: 'Blättere im Verkostungsbuch…',
     inJournal: 'im Journal',
 
     // Collection Sidebar

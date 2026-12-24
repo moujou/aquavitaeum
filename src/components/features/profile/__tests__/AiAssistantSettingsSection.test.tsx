@@ -57,4 +57,17 @@ describe('AiAssistantSettingsSection', () => {
 
     expect(aiService.getStoredAiApiKey()).toBeNull();
   });
+
+  it('allows switching between detailed and quota-saver analysis modes', () => {
+    aiService.setStoredAiApiKey('AIzaValidKey12345');
+
+    renderSection();
+    const fastBtn = screen.getByRole('button', { name: /Sparsam|Quota Saver/i });
+    fireEvent.click(fastBtn);
+    expect(aiService.getStoredAiModelPreference()).toBe('fast');
+
+    const detailedBtn = screen.getByRole('button', { name: /Detailliert|Detailed/i });
+    fireEvent.click(detailedBtn);
+    expect(aiService.getStoredAiModelPreference()).toBe('detailed');
+  });
 });

@@ -13,6 +13,7 @@ import { JournalColorPicker } from './JournalColorPicker';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { exportJournalsToFile, importJournalFile, formatSyncOrImportError } from '@/lib/google-drive-sync';
+import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 import { JournalShelfLayout } from '@/hooks/useLayoutPreference';
 import { JournalBookshelfView } from './bookshelf/JournalBookshelfView';
 import { cn } from '@/lib/utils';
@@ -72,8 +73,8 @@ export function JournalsOverview({
       case 'last_updated':
       default:
         return list.sort((a, b) => {
-          const dateA = new Date(a.updatedAt || a.createdAt || 0).getTime();
-          const dateB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+          const dateA = parseSafeTimestamp(a.lastActivityAt || a.updatedAt || a.createdAt);
+          const dateB = parseSafeTimestamp(b.lastActivityAt || b.updatedAt || b.createdAt);
           return dateB - dateA;
         });
     }

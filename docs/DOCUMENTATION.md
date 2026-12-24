@@ -78,8 +78,8 @@ Aqua Vitaeum includes a powerful, **100% free and serverless AI Assistant** powe
   - Automatically identifies spirit name, distillery, bottler / independent bottler (e.g. Signatory Vintage, Gordon & MacPhail), country/region, spirit category, ABV, age statement, and cask maturation types.
   - Fully localized in the user's active UI language (German / English), generating authentic German tasting notes, cask finish specifications, and German aroma descriptors (`Torfrauch`, `Rosine`, `Leder`, `Kaffee`, etc.) when in German mode.
   - Generates structured 11-dimension sensory radar scores (Nose and Palate) and extracts curated flavor tags from the 8 SWRI taxonomy categories.
-- **Model Flexibility**:
-  - Automatically falls back across Gemini 3.5 / 3.1 Flash-Lite and Gemini 2.5 Flash for rapid (~1.5s) analysis and minimal token consumption.
+- **Model Flexibility & Free-Tier Resilience**:
+  - Defaults to **Detailed** mode (`gemini-3.8-flash` → `gemini-3-flash` → automatic `429`/overload fallback to `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` / `gemini-2.5-flash-lite`) so users receive rich 5–8 aroma profiles, structured Nose/Palate/Finish notes, and pre-populated finish curves while seamlessly switching across independent free-tier quotas. Users can also opt into **Quota Saver** (`Sparsam`) mode in Profile settings.
 
 ---
 
@@ -117,18 +117,24 @@ Aqua Vitaeum bietet eine **100% serverlose, datenschutzfreundliche Cloud-Synchro
   ```
   Google Drive /
   └── Aqua Vitaeum/
+      ├── _aroma_catalog.json                 (Custom-Aromen, Kategorien, Unterkategorien & Overrides)
+      ├── _deletions.json                     (Tombstone-Manifest für Spirits, Journals & Aromen, 60-Tage-TTL)
       ├── Islay Single Malts/
-      │   ├── _journal.json                 (ID, Name, Color, CreatedAt, UpdatedAt)
-      │   ├── Ardbeg 10 Years Old.json      (Full Spirit Record)
-      │   └── Laphroaig Cask Strength.json  (Full Spirit Record)
+      │   ├── _journal.json                   (ID, Name, CoverImage, CreatedAt, UpdatedAt)
+      │   └── spirit_<UUID>.json              (Kanonischer Spirit-Datensatz, ID-stabil)
       └── Speyside Collection/
           ├── _journal.json
-          └── Macallan 12 Sherry Oak.json
+          └── spirit_<UUID>.json
   ```
-- **Tombstone-Löschungsverwaltung (`tombstones.ts`)**:
+- **Aroma-Katalog Cloud Sync (`aroma-catalog-store.ts` & `aroma-catalog-sync.ts`)**:
+  - Modularer OOP-Aufbau aus `AromaCatalogStore`, `AromaCatalogMerger` und `AromaCatalogDriveSync`: synchronisiert eigene Aromen, Standard-Overrides, Haupt- und Unterkategorien über `_aroma_catalog.json` mit eintragsweisem Last-Write-Wins-Merge (`id` + `updatedAt`) und Tombstone-Löschungen.
+  - Wird zusätzlich im lokalen JSON-Vollbackup (`downloadLocalBackupFile` / `importLocalBackupFile`) mitgesichert.
+- **Tombstone-Löschungsverwaltung (`sync-tombstones.ts`)**:
   - Gelöschte Notizen hinterlassen lokale Tombstones mit Löschzeitstempel, sodass gelöschte Einträge bei der nächsten Synchronisation auch remote sauber entfernt werden, ohne versehentlich wiederhergestellt zu werden.
-- **Rogue-File Guard & Validierung**:
-  - Alle Dateien werden über domain-spezifische Zod-Schemas validiert (`validateSpirit()`). Fremddateien werden übersprungen, ohne den Sync-Vorgang zu unterbrechen.
+- **Rogue-File Guard, Legacy-Normalisierung & Validierung**:
+  - Alle Dateien werden vor der Schema-Prüfung (`validateSpirit()`) durch `normalizeLegacySpirit()` abwärtskompatibel normalisiert (z. B. altes String-`glance` → Array, fehlende Timestamps, verwaiste `journalId`) — bestehende IDs (inkl. Alpha-`new-<Timestamp>`-IDs) bleiben dabei unverändert, um Duplikate auszuschließen.
+  - Zusätzlich repariert das idempotente **Dexie-v4-Upgrade** (`runLegacySpiritMigration`) lokale Alt-Datensätze einmalig beim App-Start.
+  - Fremde oder weiterhin ungültige Dateien werden nicht-destruktiv übersprungen (`skippedInvalidFiles++`), ohne den Sync zu unterbrechen oder Nutzerdaten auf Drive zu löschen.
 - **Offline-Export & Import**:
   - **Gesamt-Backup**: Vollständiges `.json` Backup aller Notizen und Journals (`downloadLocalBackupFile`).
   - **Journal-Export/Import**: Einzelne Journals exportieren und importieren.

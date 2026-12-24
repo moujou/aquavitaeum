@@ -1,4 +1,13 @@
-import { FlavorProfile, CustomFlavorDescriptor, CustomFlavorSubcategory, CustomFlavorCategory } from '@/types/spirit.types';
+import {
+  FlavorProfile,
+  CustomFlavorDescriptor,
+  CustomFlavorSubcategory,
+  CustomFlavorCategory,
+  StandardFlavorOverride,
+} from '@/types/spirit.types';
+import { aromaCatalogStore } from '@/lib/aroma-catalog-store';
+
+export type { StandardFlavorOverride };
 
 export const MIN_FLAVOR_CATEGORIES = 3;
 export const MAX_FLAVOR_CATEGORIES = 12;
@@ -434,11 +443,7 @@ export const SPIRIT_FLAVOR_TAXONOMY: FlavorCategory[] = [
   },
 ];
 
-// ─── Custom Flavor Registry & Storage ────────────────────────────────────────
-
-const CUSTOM_FLAVORS_STORAGE_KEY = 'aquavitaeum_custom_flavors';
-
-let runtimeCustomFlavors: CustomFlavorDescriptor[] = [];
+// ─── Custom Flavor Registry & Storage (delegated to AromaCatalogStore) ───────
 
 function isNameCoveredByStandardTaxonomy(name: string): boolean {
   const q = name.trim().toLowerCase();
@@ -495,202 +500,30 @@ export function inferEmojiFromTagName(name: string, fallback = '🥃'): string {
   return fallback;
 }
 
-const VALID_RADAR_DIMENSIONS = new Set<keyof FlavorProfile>(
-  Object.keys(RADAR_DIMENSION_COLORS) as Array<keyof FlavorProfile>
-);
-
 export function getStoredCustomFlavors(): CustomFlavorDescriptor[] {
-  if (typeof window === 'undefined') {
-    return runtimeCustomFlavors;
-  }
-  try {
-    const raw = localStorage.getItem(CUSTOM_FLAVORS_STORAGE_KEY);
-    if (!raw) return runtimeCustomFlavors;
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const cleaned: CustomFlavorDescriptor[] = parsed
-        .filter((item): item is CustomFlavorDescriptor => {
-          if (!item || typeof item !== 'object') return false;
-          const cf = item as Partial<CustomFlavorDescriptor>;
-          if (typeof cf.id !== 'string' || !cf.id.trim() || cf.id.length > 120) return false;
-          if (typeof cf.name !== 'string' || !cf.name.trim() || cf.name.length > 120) return false;
-          if (typeof cf.emoji !== 'string' || cf.emoji.length > 16) return false;
-          if (!cf.radarDimension || !VALID_RADAR_DIMENSIONS.has(cf.radarDimension)) return false;
-          if (isNameCoveredByStandardTaxonomy(cf.name)) return false;
-          return true;
-        })
-        .map((cf) => ({
-          id: cf.id.trim(),
-          name: cf.name.trim(),
-          emoji: (cf.emoji ?? '').trim(),
-          radarDimension: cf.radarDimension,
-          categoryId:
-            typeof cf.categoryId === 'string' && cf.categoryId.trim()
-              ? cf.categoryId.trim().slice(0, 120)
-              : undefined,
-          color: typeof cf.color === 'string' && cf.color.length <= 32 ? cf.color : undefined,
-          description:
-            typeof cf.description === 'string' && cf.description.trim()
-              ? cf.description.trim().slice(0, 300)
-              : undefined,
-          subcategoryId:
-            typeof cf.subcategoryId === 'string' && cf.subcategoryId.trim()
-              ? cf.subcategoryId.trim().slice(0, 120)
-              : undefined,
-        }));
-      runtimeCustomFlavors = cleaned;
-      if (cleaned.length !== parsed.length) {
-        localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(cleaned));
-      }
-      return cleaned;
-    }
-  } catch {
-    // ignore parse error
-  }
-  return runtimeCustomFlavors;
+  return aromaCatalogStore.getCustomFlavors((cf) => !isNameCoveredByStandardTaxonomy(cf.name));
 }
 
 export function registerCustomFlavor(flavor: CustomFlavorDescriptor): void {
-  const current = getStoredCustomFlavors();
-  const existingIdx = current.findIndex(
-    (f) =>
-      f.id.toLowerCase() === flavor.id.toLowerCase() ||
-      f.name.toLowerCase() === flavor.name.toLowerCase()
-  );
-  let updated: CustomFlavorDescriptor[];
-  if (existingIdx >= 0) {
-    updated = [...current];
-    updated[existingIdx] = flavor;
-  } else {
-    updated = [...current, flavor];
-  }
-  runtimeCustomFlavors = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.registerCustomFlavor(flavor);
 }
 
 export function updateStoredCustomFlavor(targetId: string, updatedFlavor: CustomFlavorDescriptor): void {
-  const current = getStoredCustomFlavors();
-  const idx = current.findIndex((f) => f.id.toLowerCase() === targetId.toLowerCase());
-  const updated = idx >= 0
-    ? current.map((f, i) => (i === idx ? updatedFlavor : f))
-    : [...current, updatedFlavor];
-  runtimeCustomFlavors = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.updateCustomFlavor(targetId, updatedFlavor);
 }
 
 export function deleteStoredCustomFlavor(id: string): void {
-  const current = getStoredCustomFlavors();
-  const updated = current.filter(
-    (f) =>
-      f.id.toLowerCase() !== id.toLowerCase() &&
-      f.name.toLowerCase() !== id.toLowerCase()
-  );
-  runtimeCustomFlavors = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.deleteCustomFlavor(id);
 }
 
 // ─── Standard Flavor Overrides (Editable & Deletable Standard Descriptors) ──
 
-export interface StandardFlavorOverride {
-  id: string;
-  name: { EN: string; DE: string };
-  radarDimension: keyof FlavorProfile;
-  categoryId?: string;
-  emoji?: string;
-  color?: string;
-  description?: string;
-  subcategoryId?: string;
-  deleted?: boolean;
-}
-
-const STANDARD_FLAVOR_OVERRIDES_KEY = 'aquavitaeum_standard_flavor_overrides';
-
-let runtimeStandardOverrides: Record<string, StandardFlavorOverride> = {};
-
 export function getStandardFlavorOverrides(): Record<string, StandardFlavorOverride> {
-  if (typeof window === 'undefined') {
-    return runtimeStandardOverrides;
-  }
-  try {
-    const raw = localStorage.getItem(STANDARD_FLAVOR_OVERRIDES_KEY);
-    if (!raw) return runtimeStandardOverrides;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const sanitized: Record<string, StandardFlavorOverride> = {};
-      for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
-        if (!val || typeof val !== 'object') continue;
-        const ov = val as Partial<StandardFlavorOverride>;
-        if (typeof ov.id !== 'string' || !ov.id.trim() || ov.id.length > 120) continue;
-        if (!ov.radarDimension || !VALID_RADAR_DIMENSIONS.has(ov.radarDimension)) continue;
-        if (
-          !ov.name ||
-          typeof ov.name !== 'object' ||
-          typeof ov.name.EN !== 'string' ||
-          typeof ov.name.DE !== 'string'
-        ) {
-          continue;
-        }
-        sanitized[key] = {
-          id: ov.id.trim(),
-          name: {
-            EN: ov.name.EN.slice(0, 120),
-            DE: ov.name.DE.slice(0, 120),
-          },
-          radarDimension: ov.radarDimension,
-          categoryId:
-            typeof ov.categoryId === 'string' && ov.categoryId.trim()
-              ? ov.categoryId.trim().slice(0, 120)
-              : undefined,
-          emoji: typeof ov.emoji === 'string' && ov.emoji.length <= 16 ? ov.emoji : undefined,
-          color: typeof ov.color === 'string' && ov.color.length <= 32 ? ov.color : undefined,
-          description:
-            typeof ov.description === 'string' && ov.description.trim()
-              ? ov.description.trim().slice(0, 300)
-              : undefined,
-          subcategoryId:
-            typeof ov.subcategoryId === 'string'
-              ? ov.subcategoryId.trim().slice(0, 120)
-              : undefined,
-          deleted: Boolean(ov.deleted),
-        };
-      }
-      runtimeStandardOverrides = sanitized;
-      return runtimeStandardOverrides;
-    }
-  } catch {
-    // ignore parse error
-  }
-  return runtimeStandardOverrides;
+  return aromaCatalogStore.getStandardOverrides();
 }
 
 export function saveStandardFlavorOverride(override: StandardFlavorOverride): void {
-  const current = { ...getStandardFlavorOverrides(), [override.id]: override };
-  runtimeStandardOverrides = current;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(STANDARD_FLAVOR_OVERRIDES_KEY, JSON.stringify(current));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.saveStandardOverride(override);
 }
 
 export function deleteStandardFlavor(id: string): void {
@@ -703,69 +536,17 @@ export function deleteStandardFlavor(id: string): void {
 }
 
 export function resetStandardFlavorOverride(id: string): void {
-  const current = { ...getStandardFlavorOverrides() };
-  delete current[id];
-  runtimeStandardOverrides = current;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(STANDARD_FLAVOR_OVERRIDES_KEY, JSON.stringify(current));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.resetStandardOverride(id);
 }
 
 // ─── Custom & Overridden Main Categories (Min 3, Max 12) ───────────────────
 
-const CUSTOM_CATEGORIES_STORAGE_KEY = 'aquavitaeum_custom_categories';
-let runtimeCustomCategories: CustomFlavorCategory[] = [];
-
 export function getStoredCustomCategories(): CustomFlavorCategory[] {
-  if (typeof window === 'undefined') {
-    return runtimeCustomCategories;
-  }
-  try {
-    const raw = localStorage.getItem(CUSTOM_CATEGORIES_STORAGE_KEY);
-    if (!raw) return runtimeCustomCategories;
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const cleaned: CustomFlavorCategory[] = parsed
-        .filter((item): item is CustomFlavorCategory => {
-          if (!item || typeof item !== 'object') return false;
-          const cat = item as Partial<CustomFlavorCategory>;
-          if (typeof cat.id !== 'string' || !cat.id.trim() || cat.id.length > 120) return false;
-          const isDeleted = Boolean(cat.deleted);
-          if (typeof cat.name !== 'string' || (!isDeleted && !cat.name.trim()) || cat.name.length > 120) {
-            return false;
-          }
-          if (typeof cat.emoji !== 'string' || cat.emoji.length > 16) {
-            return false;
-          }
-          if (typeof cat.color !== 'string' || !cat.color.trim() || cat.color.length > 32) {
-            return false;
-          }
-          if (!cat.radarDimension || !VALID_RADAR_DIMENSIONS.has(cat.radarDimension)) return false;
-          return true;
-        })
-        .map((cat) => ({
-          id: cat.id.trim(),
-          name: cat.name.trim(),
-          emoji: cat.emoji.trim(),
-          color: cat.color.trim(),
-          radarDimension: cat.radarDimension,
-          deleted: Boolean(cat.deleted),
-        }));
-      runtimeCustomCategories = cleaned;
-      return cleaned;
-    }
-  } catch {
-    // ignore parse error
-  }
-  return runtimeCustomCategories;
+  return aromaCatalogStore.getCustomCategories();
 }
 
 export function saveCustomCategory(cat: CustomFlavorCategory): boolean {
-  const current = getStoredCustomCategories();
+  const current = aromaCatalogStore.getCustomCategories();
   const isDefaultCat = SPIRIT_FLAVOR_TAXONOMY.some(
     (d) => d.id.toLowerCase() === cat.id.toLowerCase()
   );
@@ -781,28 +562,7 @@ export function saveCustomCategory(cat: CustomFlavorCategory): boolean {
     }
   }
 
-  const sanitized: CustomFlavorCategory = {
-    id: cat.id.trim(),
-    name: cat.name.trim(),
-    emoji: cat.emoji.trim(),
-    color: cat.color.trim(),
-    radarDimension: cat.radarDimension,
-    deleted: Boolean(cat.deleted),
-  };
-
-  const updated =
-    existingIdx >= 0
-      ? current.map((c, i) => (i === existingIdx ? sanitized : c))
-      : [...current, sanitized];
-
-  runtimeCustomCategories = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_CATEGORIES_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.upsertCustomCategory(cat);
   return true;
 }
 
@@ -817,7 +577,6 @@ export function deleteCustomCategory(categoryId: string): boolean {
   }
 
   const defaultCat = SPIRIT_FLAVOR_TAXONOMY.find((c) => c.id.toLowerCase() === targetIdLower);
-  const current = getStoredCustomCategories();
 
   if (defaultCat) {
     const tombstone: CustomFlavorCategory = {
@@ -828,29 +587,9 @@ export function deleteCustomCategory(categoryId: string): boolean {
       radarDimension: defaultCat.radarDimension,
       deleted: true,
     };
-    const existingIdx = current.findIndex((c) => c.id.toLowerCase() === targetIdLower);
-    const updated =
-      existingIdx >= 0
-        ? current.map((c, i) => (i === existingIdx ? tombstone : c))
-        : [...current, tombstone];
-    runtimeCustomCategories = updated;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(CUSTOM_CATEGORIES_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-    }
+    aromaCatalogStore.upsertCustomCategory(tombstone);
   } else {
-    const updated = current.filter((c) => c.id.toLowerCase() !== targetIdLower);
-    runtimeCustomCategories = updated;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(CUSTOM_CATEGORIES_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-    }
+    aromaCatalogStore.removeCustomCategory(categoryId);
   }
 
   // Cascade delete subcategories belonging to this category
@@ -864,17 +603,9 @@ export function deleteCustomCategory(categoryId: string): boolean {
   // Cascade delete custom flavors belonging to this category
   if (targetActiveCat) {
     const customFlavors = getStoredCustomFlavors();
-    const remainingCustom = customFlavors.filter(
-      (cf) => !isCustomFlavorInCategory(cf, targetActiveCat)
-    );
-    if (remainingCustom.length !== customFlavors.length) {
-      runtimeCustomFlavors = remainingCustom;
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(remainingCustom));
-        } catch {
-          // ignore
-        }
+    for (const cf of customFlavors) {
+      if (isCustomFlavorInCategory(cf, targetActiveCat)) {
+        aromaCatalogStore.deleteCustomFlavor(cf.id);
       }
     }
 
@@ -890,14 +621,7 @@ export function deleteCustomCategory(categoryId: string): boolean {
 }
 
 export function resetCustomCategories(): void {
-  runtimeCustomCategories = [];
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.removeItem(CUSTOM_CATEGORIES_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.resetCustomCategories();
 }
 
 export function isCustomFlavorInCategory(
@@ -1050,74 +774,22 @@ export const DEFAULT_DESCRIPTOR_SUBCATEGORY_MAP: Record<string, string> = {
   geroesteter_mais: 'sub_getreide',
 };
 
-const CUSTOM_SUBCATEGORIES_STORAGE_KEY = 'aquavitaeum_custom_subcategories';
-const DELETED_DEFAULT_SUBCATEGORIES_KEY = 'aquavitaeum_deleted_default_subcategories';
-let runtimeCustomSubcategories: CustomFlavorSubcategory[] = [];
-let runtimeDeletedDefaultSubcategories: Set<string> = new Set();
-
-function getDeletedDefaultSubcategories(): Set<string> {
-  if (typeof window === 'undefined') return runtimeDeletedDefaultSubcategories;
-  try {
-    const raw = localStorage.getItem(DELETED_DEFAULT_SUBCATEGORIES_KEY);
-    if (!raw) return runtimeDeletedDefaultSubcategories;
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      runtimeDeletedDefaultSubcategories = new Set(
-        parsed.filter((x): x is string => typeof x === 'string')
-      );
-      return runtimeDeletedDefaultSubcategories;
-    }
-  } catch {
-    // ignore
-  }
-  return runtimeDeletedDefaultSubcategories;
-}
-
 function getRawUserSubcategories(): CustomFlavorSubcategory[] {
-  if (typeof window === 'undefined') {
-    return runtimeCustomSubcategories;
-  }
-  try {
-    const raw = localStorage.getItem(CUSTOM_SUBCATEGORIES_STORAGE_KEY);
-    if (!raw) return runtimeCustomSubcategories;
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const customCats = getStoredCustomCategories();
-      const validCatIds = new Set([
-        ...SPIRIT_FLAVOR_TAXONOMY.map((c) => c.id),
-        ...customCats.filter((c) => !c.deleted).map((c) => c.id),
-      ]);
-      const cleaned: CustomFlavorSubcategory[] = parsed
-        .filter((item): item is CustomFlavorSubcategory => {
-          if (!item || typeof item !== 'object') return false;
-          const sub = item as Partial<CustomFlavorSubcategory>;
-          if (typeof sub.id !== 'string' || !sub.id.trim() || sub.id.length > 120) return false;
-          if (typeof sub.name !== 'string' || !sub.name.trim() || sub.name.length > 120) return false;
-          if (typeof sub.categoryId !== 'string' || !validCatIds.has(sub.categoryId)) return false;
-          return true;
-        })
-        .map((sub) => ({
-          id: sub.id.trim(),
-          name: sub.name.trim(),
-          categoryId: sub.categoryId,
-          emoji: typeof sub.emoji === 'string' && sub.emoji.trim().length <= 16 ? sub.emoji.trim() : '',
-        }));
-      runtimeCustomSubcategories = cleaned;
-      return cleaned;
-    }
-  } catch {
-    // ignore parse error
-  }
-  return runtimeCustomSubcategories;
+  const customCats = getStoredCustomCategories();
+  const validCatIds = new Set([
+    ...SPIRIT_FLAVOR_TAXONOMY.map((c) => c.id),
+    ...customCats.filter((c) => !c.deleted).map((c) => c.id),
+  ]);
+  return aromaCatalogStore.getRawUserSubcategories(validCatIds);
 }
 
 export function getStoredCustomSubcategories(language: 'DE' | 'EN' = 'DE'): CustomFlavorSubcategory[] {
-  const deletedDefaults = getDeletedDefaultSubcategories();
+  const deletedDefaults = aromaCatalogStore.getDeletedDefaultSubcategories();
   const userSubs = getRawUserSubcategories();
   const userSubMap = new Map(userSubs.map((s) => [s.id.toLowerCase(), s]));
 
   const defaults: CustomFlavorSubcategory[] = DEFAULT_FLAVOR_SUBCATEGORIES
-    .filter((d) => !deletedDefaults.has(d.id))
+    .filter((d) => !deletedDefaults[d.id])
     .map((d) => {
       const overridden = userSubMap.get(d.id.toLowerCase());
       if (overridden) {
@@ -1136,115 +808,32 @@ export function getStoredCustomSubcategories(language: 'DE' | 'EN' = 'DE'): Cust
 }
 
 export function saveCustomSubcategory(sub: CustomFlavorSubcategory): void {
-  const deletedDefaults = getDeletedDefaultSubcategories();
-  if (deletedDefaults.has(sub.id)) {
-    deletedDefaults.delete(sub.id);
-    runtimeDeletedDefaultSubcategories = new Set(deletedDefaults);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(DELETED_DEFAULT_SUBCATEGORIES_KEY, JSON.stringify([...deletedDefaults]));
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  const current = getRawUserSubcategories();
-  const idx = current.findIndex((s) => s.id.toLowerCase() === sub.id.toLowerCase());
-  const updated =
-    idx >= 0 ? current.map((s, i) => (i === idx ? sub : s)) : [...current, sub];
-  runtimeCustomSubcategories = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_SUBCATEGORIES_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.saveCustomSubcategory(sub);
 }
 
 export function deleteCustomSubcategory(subId: string): void {
   const isDefault = DEFAULT_FLAVOR_SUBCATEGORIES.some((d) => d.id.toLowerCase() === subId.toLowerCase());
-  if (isDefault) {
-    const deletedDefaults = getDeletedDefaultSubcategories();
-    deletedDefaults.add(subId);
-    runtimeDeletedDefaultSubcategories = new Set(deletedDefaults);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(DELETED_DEFAULT_SUBCATEGORIES_KEY, JSON.stringify([...deletedDefaults]));
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  const current = getRawUserSubcategories();
-  const updated = current.filter((s) => s.id.toLowerCase() !== subId.toLowerCase());
-  runtimeCustomSubcategories = updated;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(CUSTOM_SUBCATEGORIES_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.removeCustomSubcategory(subId, isDefault);
 
   // Unassign any custom flavors that were inside this deleted subcategory
   const customFlavors = getStoredCustomFlavors();
-  let customChanged = false;
-  const updatedCustom = customFlavors.map((cf) => {
+  for (const cf of customFlavors) {
     if (cf.subcategoryId === subId) {
-      customChanged = true;
-      return { ...cf, subcategoryId: undefined };
-    }
-    return cf;
-  });
-  if (customChanged) {
-    runtimeCustomFlavors = updatedCustom;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(CUSTOM_FLAVORS_STORAGE_KEY, JSON.stringify(updatedCustom));
-      } catch {
-        // ignore
-      }
+      aromaCatalogStore.updateCustomFlavor(cf.id, { ...cf, subcategoryId: undefined });
     }
   }
 
   // Unassign any standard flavor overrides that were inside this deleted subcategory
   const overrides = getStandardFlavorOverrides();
-  let overridesChanged = false;
-  const updatedOverrides: Record<string, StandardFlavorOverride> = {};
-  for (const [k, ov] of Object.entries(overrides)) {
+  for (const ov of Object.values(overrides)) {
     if (ov.subcategoryId === subId) {
-      overridesChanged = true;
-      updatedOverrides[k] = { ...ov, subcategoryId: '' };
-    } else {
-      updatedOverrides[k] = ov;
-    }
-  }
-  if (overridesChanged) {
-    runtimeStandardOverrides = updatedOverrides;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(STANDARD_FLAVOR_OVERRIDES_KEY, JSON.stringify(updatedOverrides));
-      } catch {
-        // ignore
-      }
+      aromaCatalogStore.saveStandardOverride({ ...ov, subcategoryId: '' });
     }
   }
 }
 
 export function resetCustomSubcategories(): void {
-  runtimeCustomSubcategories = [];
-  runtimeDeletedDefaultSubcategories = new Set();
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.removeItem(CUSTOM_SUBCATEGORIES_STORAGE_KEY);
-      localStorage.removeItem(DELETED_DEFAULT_SUBCATEGORIES_KEY);
-    } catch {
-      // ignore
-    }
-  }
+  aromaCatalogStore.resetCustomSubcategories();
 }
 
 export function assignAromaToSubcategory(

@@ -16,10 +16,13 @@ import {
   Info,
 } from 'lucide-react';
 import {
+  AiModelPreference,
   getStoredAiApiKey,
   setStoredAiApiKey,
   removeStoredAiApiKey,
   getMaskedAiApiKey,
+  getStoredAiModelPreference,
+  setStoredAiModelPreference,
   testAiAssistantConnection,
 } from '@/services/ai-assistant-service';
 import { cn } from '@/lib/utils';
@@ -36,6 +39,14 @@ export function AiAssistantSettingsSection() {
   const [showKeyText, setShowKeyText] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [modelPreference, setModelPreference] = useState<AiModelPreference>(() => {
+    return typeof window !== 'undefined' ? getStoredAiModelPreference() : 'detailed';
+  });
+
+  const handleModelPreferenceChange = (pref: AiModelPreference) => {
+    setModelPreference(pref);
+    setStoredAiModelPreference(pref);
+  };
 
   useEffect(() => {
     const handleKeyChanged = () => {
@@ -206,6 +217,57 @@ export function AiAssistantSettingsSection() {
                 aria-label={language === 'DE' ? 'Key entfernen' : 'Remove key'}
               >
                 <Trash2 size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* ── AI Analysis Quality / Quota Preference (Zone 2 Text-Only Segmented Toggle) ── */}
+          <div className="pt-3 border-t border-[var(--parchment-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-display font-semibold text-[var(--foreground)]">
+                {language === 'DE' ? 'Analyse-Modus' : 'Analysis Mode'}
+              </p>
+              <p className="text-[11px] font-body text-[var(--sepia-muted)] mt-0.5">
+                {modelPreference === 'detailed'
+                  ? language === 'DE'
+                    ? 'Ausführliches Profil mit automatischem Kontingent-Fallback'
+                    : 'Detailed profile with automatic quota fallback'
+                  : language === 'DE'
+                    ? 'Schnelle Analyse mit maximalem Tageskontingent'
+                    : 'Fast analysis with maximum daily quota'}
+              </p>
+            </div>
+
+            <div
+              role="group"
+              aria-label={language === 'DE' ? 'Analyse-Modus' : 'Analysis Mode'}
+              className="inline-flex p-0.5 rounded-lg bg-[var(--pub-bg-alt)]/70 border border-[var(--parchment-border)] shrink-0 self-start sm:self-auto"
+            >
+              <button
+                type="button"
+                onClick={() => handleModelPreferenceChange('detailed')}
+                aria-pressed={modelPreference === 'detailed'}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-display font-semibold transition-all cursor-pointer',
+                  modelPreference === 'detailed'
+                    ? 'bg-[var(--wood-selection)] text-white shadow-xs'
+                    : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
+                )}
+              >
+                {language === 'DE' ? 'Detailliert' : 'Detailed'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModelPreferenceChange('fast')}
+                aria-pressed={modelPreference === 'fast'}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-display font-semibold transition-all cursor-pointer',
+                  modelPreference === 'fast'
+                    ? 'bg-[var(--wood-selection)] text-white shadow-xs'
+                    : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
+                )}
+              >
+                {language === 'DE' ? 'Sparsam' : 'Quota Saver'}
               </button>
             </div>
           </div>

@@ -1,17 +1,37 @@
 import {
   Spirit,
-  SPIRIT_TYPES,
   SPIRIT_COLOURS,
   SPIRIT_COLOUR_HEX,
-  SPIRIT_GLANCES,
   SUPPORTED_CURRENCIES,
   FlavorProfile,
 } from '@/types/spirit.types';
-import { isValidAbv } from '@/lib/spirit-utils';
+import { generateUuid, isValidAbv } from '@/lib/spirit-utils';
 
 export interface ValidationResult {
   valid: boolean;
   errors: Record<string, string>;
+}
+
+export interface NormalizeLegacySpiritOptions {
+  /** Fallback ID (e.g. from canonical Drive filename `spirit_<id>.json`) if `id` is missing/empty. */
+  fallbackId?: string;
+  /** Generates a new UUID v4 when `id` is missing/empty (used for local DB migration, NOT untrusted rogue files). */
+  assignMissingId?: boolean;
+  /** Fallback journal ID when `journalId` is missing, empty, or orphaned. */
+  fallbackJournalId?: string;
+  /** Set of known local journal IDs to detect orphaned `journalId` references. */
+  validJournalIds?: ReadonlySet<string>;
+  /** Populates missing or unparseable `createdAt`/`updatedAt` timestamps safely. */
+  fillMissingTimestamps?: boolean;
+  /** Bumps `updatedAt` to `nowIso` whenever a structural legacy repair was performed. */
+  bumpUpdatedAtOnRepair?: boolean;
+  /** Optional deterministic ISO timestamp override (useful for migrations & tests). */
+  nowIso?: string;
+}
+
+export interface NormalizeLegacySpiritResult {
+  normalized: unknown;
+  repaired: boolean;
 }
 
 const VALID_COLOUR_SET = new Set<string>([
@@ -19,12 +39,13 @@ const VALID_COLOUR_SET = new Set<string>([
   ...Object.keys(SPIRIT_COLOUR_HEX),
 ]);
 
-const VALID_GLANCE_SET = new Set<string>([
-  ...SPIRIT_GLANCES,
-  'Crisp',
-  'Tannic',
-  'Syrupy',
-]);
+const LEGACY_CHIP_ARRAY_FIELDS = [
+  'glance',
+  'tastingAdditions',
+  'characteristics',
+  'finishCharacter',
+  'barRole',
+] as const;
 
 const RADAR_DIMENSIONS: (keyof FlavorProfile)[] = [
   'fruity',
@@ -41,12 +62,110 @@ const RADAR_DIMENSIONS: (keyof FlavorProfile)[] = [
 ];
 
 /**
+ * Safely parses a date/timestamp string into epoch milliseconds, returning 0 on missing or invalid values (never NaN).
+ */
+export function parseSafeTimestamp(value?: unknown): number {
+  if (typeof value !== 'string' || value.trim().length === 0) return 0;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function toValidIsoString(value: unknown): string | null {
+  if (typeof value !== 'string' || value.trim().length === 0) return null;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
+
+/**
+ * Normalizes legacy Alpha-era Spirit records (e.g. string `glance`, orphaned `journalId`, missing timestamps)
+ * without altering existing valid IDs (`new-<timestamp>` or UUIDs) or fabricating spirits from rogue JSON.
+ */
+export function normalizeLegacySpirit(
+  raw: unknown,
+  options: NormalizeLegacySpiritOptions = {}
+): NormalizeLegacySpiritResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { normalized: raw, repaired: false };
+  }
+
+  const spirit: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  let repaired = false;
+
+  // 1. Preserve existing non-empty IDs; only repair genuinely missing/empty IDs when requested
+  const hasValidId = typeof spirit.id === 'string' && spirit.id.trim().length > 0;
+  if (!hasValidId) {
+    if (options.fallbackId && options.fallbackId.trim().length > 0) {
+      spirit.id = options.fallbackId.trim();
+      repaired = true;
+    } else if (options.assignMissingId) {
+      spirit.id = generateUuid();
+      repaired = true;
+    }
+  }
+
+  // 2. Normalize legacy string chip fields (especially `glance: 'Smooth'` -> `['Smooth']`)
+  for (const field of LEGACY_CHIP_ARRAY_FIELDS) {
+    const value = spirit[field];
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      spirit[field] = trimmed ? [trimmed] : [];
+      repaired = true;
+    } else if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+      const cleaned = value.map((item) => item.trim()).filter((item) => item.length > 0);
+      if (cleaned.length !== value.length || cleaned.some((item, idx) => item !== value[idx])) {
+        spirit[field] = cleaned;
+        repaired = true;
+      }
+    }
+  }
+
+  // 3. Repair missing or orphaned journalId references
+  if (options.fallbackJournalId) {
+    const currentJournalId = typeof spirit.journalId === 'string' ? spirit.journalId.trim() : '';
+    const isOrphaned =
+      !currentJournalId ||
+      (options.validJournalIds ? !options.validJournalIds.has(currentJournalId) : false);
+    if (isOrphaned) {
+      spirit.journalId = options.fallbackJournalId;
+      repaired = true;
+    }
+  }
+
+  // 4. Normalize missing/unparseable timestamps safely
+  const validCreatedAt = toValidIsoString(spirit.createdAt);
+  const validUpdatedAt = toValidIsoString(spirit.updatedAt);
+  const validDateTasted = toValidIsoString(spirit.dateTasted);
+
+  if (repaired && options.bumpUpdatedAtOnRepair) {
+    spirit.updatedAt = nowIso;
+    if (!validCreatedAt) {
+      spirit.createdAt = validUpdatedAt ?? validDateTasted ?? nowIso;
+    }
+  } else if (options.fillMissingTimestamps) {
+    if (!validCreatedAt) {
+      spirit.createdAt = validUpdatedAt ?? validDateTasted ?? nowIso;
+    }
+    if (!validUpdatedAt) {
+      spirit.updatedAt = validCreatedAt ?? validDateTasted ?? new Date(0).toISOString();
+    }
+  }
+
+  return { normalized: spirit, repaired };
+}
+
+/**
  * Validates a Spirit object against domain business rules.
  */
 export function validateSpirit(spirit: Partial<Spirit>): ValidationResult {
   const errors: Record<string, string> = {};
 
-  if (!spirit.spiritType || typeof spirit.spiritType !== 'string' || !(SPIRIT_TYPES as readonly string[]).includes(spirit.spiritType)) {
+  if (
+    !spirit.spiritType ||
+    typeof spirit.spiritType !== 'string' ||
+    spirit.spiritType.trim().length === 0 ||
+    spirit.spiritType.length > 150
+  ) {
     errors.spiritType = 'Valid spirit type is required.';
   }
 
@@ -59,7 +178,7 @@ export function validateSpirit(spirit: Partial<Spirit>): ValidationResult {
       errors.glance = 'Mouthfeel must be an array of choices.';
     } else {
       const hasInvalid = spirit.glance.some(
-        (g) => typeof g !== 'string' || !VALID_GLANCE_SET.has(g)
+        (g) => typeof g !== 'string' || g.trim().length === 0 || g.length > 50
       );
       if (hasInvalid) {
         errors.glance = 'Invalid spirit mouthfeel choice(s).';

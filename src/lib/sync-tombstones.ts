@@ -1,4 +1,9 @@
-export type TombstoneType = 'spirit' | 'journal';
+export type TombstoneType =
+  | 'spirit'
+  | 'journal'
+  | 'aroma'
+  | 'aroma_category'
+  | 'aroma_subcategory';
 
 export interface TombstoneRecord {
   id: string;

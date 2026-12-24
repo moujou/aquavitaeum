@@ -1,5 +1,5 @@
 import { format as dateFnsFormat, parse as dateFnsParse, isValid } from 'date-fns';
-import { Spirit, FlavorProfile } from '@/types/spirit.types';
+import { Spirit, FlavorProfile, FinishCurveParams } from '@/types/spirit.types';
 
 /**
  * Validates whether an Alcohol By Volume (ABV) percentage is within standard range (0%–100%).
@@ -307,5 +307,94 @@ export function formatSpiritProvenance(spirit: {
 
   return parts.join(' · ');
 }
+
+/**
+ * Combines AI-generated nose, palate, and finish prose into a structured tasting note text
+ * (capped safely within the 2000-character schema limit) so no preview text is lost on apply.
+ * When only `finishNotes` is present, returns it as-is for full backward compatibility.
+ */
+export function formatCombinedScanNotes(
+  result: {
+    noseNotes?: string;
+    tasteNotes?: string;
+    finishNotes?: string;
+    finish?: string;
+  },
+  language?: 'DE' | 'EN'
+): string {
+  const nose = result.noseNotes?.trim() || '';
+  const taste = result.tasteNotes?.trim() || '';
+  const finish = result.finishNotes?.trim() || result.finish?.trim() || '';
+
+  if (!nose && !taste) {
+    return finish.slice(0, 2000);
+  }
+
+  let resolvedLang: 'DE' | 'EN' = language ?? 'DE';
+  if (!language && typeof window !== 'undefined') {
+    const storedLang = window.localStorage.getItem('aqua-vitaeum-language');
+    if (storedLang === 'EN' || storedLang === 'DE') {
+      resolvedLang = storedLang;
+    }
+  }
+
+  const labels =
+    resolvedLang === 'EN'
+      ? { nose: 'Nose', taste: 'Palate', finish: 'Finish' }
+      : { nose: 'Nase', taste: 'Geschmack', finish: 'Abgang' };
+
+  const sections: string[] = [];
+  if (nose) sections.push(`${labels.nose}: ${nose}`);
+  if (taste) sections.push(`${labels.taste}: ${taste}`);
+  if (finish) sections.push(`${labels.finish}: ${finish}`);
+
+  return sections.join('\n\n').slice(0, 2000);
+}
+
+/**
+ * Derives realistic initial finish persistence curves from AI-suggested palate tags,
+ * intensities, and finish duration (strictly within schema bounds: start/peak 0-30, end 0-60, intensity 0-10).
+ */
+export function buildInitialFinishCurves(result: {
+  suggestedTasteTags?: string[];
+  tasteTagIntensities?: Record<string, number>;
+  finishDuration?: string;
+}): Record<string, FinishCurveParams> | undefined {
+  const tags = result.suggestedTasteTags ?? [];
+  if (tags.length === 0) return undefined;
+
+  const totalDuration =
+    result.finishDuration === 'Short'
+      ? 18
+      : result.finishDuration === 'Long'
+        ? 46
+        : result.finishDuration === 'Very Long'
+          ? 58
+          : 32;
+
+  const intensities = result.tasteTagIntensities ?? {};
+  const topTags = [...tags]
+    .sort((a, b) => (intensities[b] ?? 6) - (intensities[a] ?? 6))
+    .slice(0, 4);
+
+  const curves: Record<string, FinishCurveParams> = {};
+  topTags.forEach((tag, index) => {
+    const intensity = Math.max(1, Math.min(10, Math.round(intensities[tag] ?? 6)));
+    const startTime = Math.min(20, index * 2);
+    const span = Math.max(8, Math.round(totalDuration * (1 - index * 0.12)));
+    const endTime = Math.min(60, Math.max(startTime + 6, span));
+    const peakTime = Math.min(30, Math.max(startTime + 2, Math.round(startTime + (endTime - startTime) * 0.3)));
+
+    curves[tag] = {
+      startTime,
+      peakTime,
+      peakIntensity: intensity,
+      endTime,
+    };
+  });
+
+  return Object.keys(curves).length > 0 ? curves : undefined;
+}
+
 
 

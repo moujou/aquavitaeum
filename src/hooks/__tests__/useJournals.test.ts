@@ -340,5 +340,51 @@ describe('useJournals Hook', () => {
     expect(result.current.journals[0].id).toBe('journal-newer');
     expect(result.current.journals[1].id).toBe('journal-older');
   });
+
+  it('computes lastActivityAt from the newest note edit inside a journal when newer than journal.updatedAt', async () => {
+    mockJournalsStore = [
+      {
+        id: 'journal-a',
+        name: 'Journal A',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      },
+      {
+        id: 'journal-b',
+        name: 'Journal B',
+        createdAt: '2026-02-01T00:00:00.000Z',
+        updatedAt: '2026-02-05T00:00:00.000Z',
+      },
+    ];
+    mockSpiritsStore = [
+      {
+        id: 'spirit-recent',
+        journalId: 'journal-a',
+        spiritType: 'Single Malt Scotch',
+        distillery: 'Ardbeg',
+        name: 'Ardbeg 10',
+        region: 'Islay',
+        abv: 46,
+        dateTasted: '2026-03-01',
+        rating100: 90,
+        starRating: 4.5,
+        colour: 'Amber',
+        finishNotes: 'Smoky',
+        flavorTags: [],
+        noseProfile: { fruity: 0, floral: 0, spicy: 0, cereal: 0, peaty: 8, sulphury: 0, feinty: 0, nutty: 0, woody: 0, winey: 0, chocolate: 0 },
+        tasteProfile: { fruity: 0, floral: 0, spicy: 0, cereal: 0, peaty: 9, sulphury: 0, feinty: 0, nutty: 0, woody: 0, winey: 0, chocolate: 0 },
+        updatedAt: '2026-03-10T15:30:00.000Z',
+      },
+    ];
+
+    const { result } = renderHook(() => useJournals());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+
+    const journalA = result.current.journals.find((j) => j.id === 'journal-a');
+    const journalB = result.current.journals.find((j) => j.id === 'journal-b');
+
+    expect(journalA?.lastActivityAt).toBe('2026-03-10T15:30:00.000Z');
+    expect(journalB?.lastActivityAt).toBe('2026-02-05T00:00:00.000Z');
+  });
 });
 

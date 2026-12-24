@@ -181,6 +181,7 @@ export interface CustomFlavorDescriptor {
   color?: string;
   description?: string;
   subcategoryId?: string;
+  updatedAt?: string;
 }
 
 export interface CustomFlavorSubcategory {
@@ -188,6 +189,7 @@ export interface CustomFlavorSubcategory {
   name: string;
   categoryId: string;
   emoji?: string;
+  updatedAt?: string;
 }
 
 export interface CustomFlavorCategory {
@@ -197,6 +199,30 @@ export interface CustomFlavorCategory {
   color: string;
   radarDimension?: keyof FlavorProfile;
   deleted?: boolean;
+  updatedAt?: string;
+}
+
+export interface StandardFlavorOverride {
+  id: string;
+  name: { EN: string; DE: string };
+  radarDimension: keyof FlavorProfile;
+  categoryId?: string;
+  emoji?: string;
+  color?: string;
+  description?: string;
+  subcategoryId?: string;
+  deleted?: boolean;
+  updatedAt?: string;
+}
+
+export interface AromaCatalogSnapshot {
+  version: number;
+  updatedAt: string;
+  customFlavors: CustomFlavorDescriptor[];
+  standardOverrides: Record<string, StandardFlavorOverride>;
+  customCategories: CustomFlavorCategory[];
+  customSubcategories: CustomFlavorSubcategory[];
+  deletedDefaultSubcategories: Record<string, string>;
 }
 
 // ─── Flavor Profile ────────────────────────────────────────────────────────────

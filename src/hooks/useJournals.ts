@@ -8,6 +8,7 @@ import {
 } from '@/lib/sync-events';
 import { recordTombstone, removeTombstone } from '@/lib/sync-tombstones';
 import { generateUuid, formatSpiritDisplayName } from '@/lib/spirit-utils';
+import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 import { getCategoryByDescriptorId, getFlavorColor } from '@/data/spirit-flavor-taxonomy';
 
 export interface TopDramItem {
@@ -31,6 +32,7 @@ export interface JournalWithStats extends Journal {
   bottleCount: number;
   averageRating: number;
   latestTastedDate: string | null;
+  lastActivityAt?: string;
   latestSpiritName?: string | null;
   recentSpirits?: RecentSpiritItem[];
   topScore?: number;
@@ -74,6 +76,18 @@ export function useJournals() {
             if (!latest) return s.dateTasted;
             return s.dateTasted > latest ? s.dateTasted : latest;
           }, null);
+
+          // Effective last activity = newest timestamp across the journal metadata and all notes inside it
+          const journalMetaMs = parseSafeTimestamp(journal.updatedAt || journal.createdAt);
+          const latestSpiritMs = spirits.reduce<number>((maxMs, s) => {
+            const spiritMs = parseSafeTimestamp(s.updatedAt || s.createdAt || s.dateTasted);
+            return spiritMs > maxMs ? spiritMs : maxMs;
+          }, 0);
+          const lastActivityMs = Math.max(journalMetaMs, latestSpiritMs);
+          const lastActivityAt =
+            lastActivityMs > 0
+              ? new Date(lastActivityMs).toISOString()
+              : journal.updatedAt || journal.createdAt;
 
           // Get up to 3 most recently tasted bottles
           const sortedSpirits = [...spirits].sort((a, b) => (b.dateTasted || '').localeCompare(a.dateTasted || ''));
@@ -158,6 +172,7 @@ export function useJournals() {
             bottleCount,
             averageRating,
             latestTastedDate,
+            lastActivityAt,
             latestSpiritName,
             recentSpirits,
             topScore,

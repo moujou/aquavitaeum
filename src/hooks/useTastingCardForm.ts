@@ -1,6 +1,13 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Spirit, FlavorProfile } from '@/types/spirit.types';
-import { createBlankSpirit, deduplicateTags, scoreToStars, formatSpiritProvenance } from '@/lib/spirit-utils';
+import {
+  createBlankSpirit,
+  deduplicateTags,
+  scoreToStars,
+  formatSpiritProvenance,
+  formatCombinedScanNotes,
+  buildInitialFinishCurves,
+} from '@/lib/spirit-utils';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 import { SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
 import { registerCustomFlavorIfMissing } from '@/data/spirit-flavor-taxonomy';
@@ -227,8 +234,9 @@ export function useTastingCardForm(
         };
 
         if (mode === 'full') {
-          if (result.finishNotes || result.finish) {
-            nextSpirit.finishNotes = result.finishNotes || result.finish || prev.finishNotes;
+          const combinedNotes = formatCombinedScanNotes(result);
+          if (combinedNotes) {
+            nextSpirit.finishNotes = combinedNotes;
           }
           if (result.suggestedNoseTags && result.suggestedNoseTags.length > 0) {
             result.suggestedNoseTags.forEach((tag) => {
@@ -271,6 +279,12 @@ export function useTastingCardForm(
               ...prev.tasteProfile,
               ...result.tasteProfile,
             };
+          }
+          if (!prev.finishCurves || Object.keys(prev.finishCurves).length === 0) {
+            const initialCurves = buildInitialFinishCurves(result);
+            if (initialCurves) {
+              nextSpirit.finishCurves = initialCurves;
+            }
           }
           nextSpirit.flavorTags = deduplicateTags([
             ...(nextSpirit.noseFlavorTags ?? []),

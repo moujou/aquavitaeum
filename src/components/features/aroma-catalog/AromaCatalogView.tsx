@@ -32,7 +32,11 @@ import {
 } from '@/types/spirit.types';
 import { JournalWithStats } from '@/hooks/useJournals';
 import { db } from '@/lib/db';
-import { DATA_MUTATED_EVENT, notifyDataMutated } from '@/lib/sync-events';
+import {
+  DATA_MUTATED_EVENT,
+  REMOTE_SYNC_COMPLETED_EVENT,
+  notifyDataMutated,
+} from '@/lib/sync-events';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { CustomFlavorModal } from '@/components/features/flavor-tags/CustomFlavorModal';
@@ -233,7 +237,11 @@ export function AromaCatalogView({
       loadData();
     };
     window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-    return () => window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+    window.addEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    return () => {
+      window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+      window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    };
   }, [loadData]);
 
   const effectiveTaxonomy = useMemo(() => {

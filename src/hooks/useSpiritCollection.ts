@@ -1,6 +1,11 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Spirit, SpiritType } from '@/types/spirit.types';
-import { createBlankSpirit, deduplicateTags } from '@/lib/spirit-utils';
+import {
+  createBlankSpirit,
+  deduplicateTags,
+  formatCombinedScanNotes,
+  buildInitialFinishCurves,
+} from '@/lib/spirit-utils';
 import { translateColour, translateGlance } from '@/lib/i18n/translations';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 import { SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
@@ -275,8 +280,9 @@ export function useSpiritCollection(activeJournalId: string | null) {
         };
 
         if (mode === 'full') {
-          if (result.finishNotes || result.finish) {
-            newSpirit.finishNotes = result.finishNotes || result.finish || '';
+          const combinedNotes = formatCombinedScanNotes(result);
+          if (combinedNotes) {
+            newSpirit.finishNotes = combinedNotes;
           }
           if (result.suggestedNoseTags && result.suggestedNoseTags.length > 0) {
             result.suggestedNoseTags.forEach((tag) => {
@@ -309,6 +315,10 @@ export function useSpiritCollection(activeJournalId: string | null) {
               ...newSpirit.tasteProfile,
               ...result.tasteProfile,
             };
+          }
+          const initialCurves = buildInitialFinishCurves(result);
+          if (initialCurves) {
+            newSpirit.finishCurves = initialCurves;
           }
           newSpirit.flavorTags = deduplicateTags([
             ...(newSpirit.noseFlavorTags ?? []),

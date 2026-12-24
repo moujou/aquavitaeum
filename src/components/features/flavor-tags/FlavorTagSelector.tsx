@@ -14,7 +14,7 @@ import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { SpotlightFlavorSearch } from '@/components/features/flavor-tags/SpotlightFlavorSearch';
 import { SensoryCompassDrawer } from '@/components/features/flavor-tags/SensoryCompassDrawer';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { DATA_MUTATED_EVENT } from '@/lib/sync-events';
+import { DATA_MUTATED_EVENT, REMOTE_SYNC_COMPLETED_EVENT } from '@/lib/sync-events';
 import { cn } from '@/lib/utils';
 
 export type SensoryMode = 'nose' | 'taste';
@@ -66,7 +66,11 @@ export function FlavorTagSelector({
       setCustomFlavorsList([...getStoredCustomFlavors()]);
     };
     window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-    return () => window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+    window.addEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    return () => {
+      window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+      window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    };
   }, []);
 
   const isLegacyMode = onNoseTagsChange === undefined && onChange !== undefined;
