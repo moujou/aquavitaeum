@@ -6,7 +6,8 @@ import {
   DATA_MUTATED_EVENT,
   REMOTE_SYNC_COMPLETED_EVENT,
 } from '@/lib/sync-events';
-import { recordTombstone, removeTombstone } from '@/lib/sync-tombstones';
+import { removeTombstone } from '@/lib/sync-tombstones';
+import { deleteJournalCascade } from '@/lib/repositories/spirit-repository';
 import { generateUuid, formatSpiritDisplayName } from '@/lib/spirit-utils';
 import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 import { getCategoryByDescriptorId, getFlavorColor } from '@/data/spirit-flavor-taxonomy';
@@ -265,23 +266,10 @@ export function useJournals() {
     }
   }, [loadJournals]);
 
-  // Delete an existing journal and cascade delete all its spirits
+  // Delete an existing journal and cascade delete all its spirits atomically
   const deleteJournal = useCallback(async (id: string) => {
     try {
-      recordTombstone(id, 'journal');
-      
-      // Cascade record tombstones and delete all spirits in this journal
-      const spiritsToDelete = await db.spirits.where('journalId').equals(id).toArray();
-      for (const s of spiritsToDelete) {
-        recordTombstone(s.id, 'spirit');
-      }
-
-      // 1. Delete journal metadata
-      await db.journals.delete(id);
-      
-      // 2. Cascade delete all spirits in this journal to avoid orphan records
-      await db.spirits.where('journalId').equals(id).delete();
-      
+      await deleteJournalCascade(id);
       await loadJournals();
       notifyDataMutated();
     } catch (err) {

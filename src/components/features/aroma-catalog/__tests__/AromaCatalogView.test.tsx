@@ -537,11 +537,11 @@ describe('AromaCatalogView Component', () => {
 
     // ConfirmDialog is now open; confirm deletion
     const confirmBtns = screen.getAllByText(/^Delete$|^Löschen$/i);
-    await act(async () => {
-      fireEvent.click(confirmBtns[confirmBtns.length - 1]);
-    });
+    fireEvent.click(confirmBtns[confirmBtns.length - 1]);
 
-    expect(getStoredCustomFlavors().find((f) => f.name === 'Pure Malt Essence')).toBeUndefined();
+    await waitFor(() => {
+      expect(getStoredCustomFlavors().find((f) => f.name === 'Pure Malt Essence')).toBeUndefined();
+    });
   });
 
   it('allows creating and editing categories and subcategories via the 3-Tab CustomFlavorModal UI', async () => {

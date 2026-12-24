@@ -1,71 +1,75 @@
+import { z } from 'zod';
 import { Journal } from '@/types/spirit.types';
+import { safeImageSchema } from '@/lib/schemas/spirit.schema';
 
 export interface JournalValidationResult {
   valid: boolean;
   errors: Record<string, string>;
 }
 
+export const journalSchema = z.object({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 150, 'Journal ID is required.'),
+  name: z
+    .string()
+    .refine((s) => s.trim().length > 0 && s.length <= 150, 'Journal name is required.'),
+  description: z
+    .string()
+    .max(1000, 'Journal description cannot exceed 1000 characters.')
+    .nullable()
+    .optional(),
+  coverImage: safeImageSchema.nullable().optional(),
+  color: z.string().max(50).nullable().optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
 /**
- * Validates a Journal object against domain business rules.
+ * Validates a Journal object against Zod v4 domain business rules.
  */
 export function validateJournal(raw: unknown): JournalValidationResult {
-  const errors: Record<string, string> = {};
-
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { valid: false, errors: { _global: 'Journal must be an object.' } };
   }
 
-  const j = raw as Partial<Journal>;
-
-  if (!j.id || typeof j.id !== 'string' || j.id.trim() === '') {
-    errors.id = 'Journal ID is required.';
-  } else if (j.id.length > 150) {
-    errors.id = 'Journal ID cannot exceed 150 characters.';
+  const result = journalSchema.safeParse(raw);
+  if (result.success) {
+    return { valid: true, errors: {} };
   }
 
-  if (!j.name || typeof j.name !== 'string' || j.name.trim() === '') {
-    errors.name = 'Journal name is required.';
-  } else if (j.name.length > 150) {
-    errors.name = 'Journal name cannot exceed 150 characters.';
-  }
-
-  if (j.description !== undefined && j.description !== null) {
-    if (typeof j.description !== 'string') {
-      errors.description = 'Journal description must be a string.';
-    } else if (j.description.length > 1000) {
-      errors.description = 'Journal description cannot exceed 1000 characters.';
+  const errors: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const field = String(issue.path[0] ?? '_global');
+    if (!errors[field]) {
+      errors[field] = issue.message;
     }
   }
+  return { valid: false, errors };
+}
 
-  if (j.coverImage !== undefined && j.coverImage !== null) {
-    if (typeof j.coverImage !== 'string') {
-      errors.coverImage = 'Cover image must be a string.';
-    }
-  }
+/**
+ * Parses and strips unknown keys from an untrusted Journal payload.
+ * Guarantees non-empty `createdAt` and `updatedAt` timestamps.
+ */
+export function parseJournalData(raw: unknown): Journal | null {
+  const result = journalSchema.safeParse(raw);
+  if (!result.success) return null;
 
-  if (j.color !== undefined && j.color !== null) {
-    if (typeof j.color !== 'string') {
-      errors.color = 'Color must be a string.';
-    }
-  }
-
-  if (j.createdAt !== undefined && typeof j.createdAt !== 'string') {
-    errors.createdAt = 'Created date must be a valid date string.';
-  }
-
-  if (j.updatedAt !== undefined && typeof j.updatedAt !== 'string') {
-    errors.updatedAt = 'Updated date must be a valid date string.';
-  }
-
+  const nowIso = new Date().toISOString();
+  const data = result.data;
   return {
-    valid: Object.keys(errors).length === 0,
-    errors,
+    id: data.id.trim(),
+    name: data.name.trim(),
+    description: data.description ?? undefined,
+    coverImage: data.coverImage ?? undefined,
+    color: data.color ?? undefined,
+    createdAt: data.createdAt || nowIso,
+    updatedAt: data.updatedAt || data.createdAt || nowIso,
   };
 }
 
 /**
- * Type-guard verifying that raw data is a valid Journal record.
+ * Type-guard verifying that raw data is a valid Journal record via Zod v4.
  */
 export function isValidJournalData(raw: unknown): raw is Journal {
-  return validateJournal(raw).valid;
+  return journalSchema.safeParse(raw).success;
 }

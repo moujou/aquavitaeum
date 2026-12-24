@@ -19,7 +19,8 @@ import {
 
 const SESSION_SPIRIT_KEY = 'aqua-vitaeum-active-spirit-id';
 
-import { recordTombstone, removeTombstone } from '@/lib/sync-tombstones';
+import { removeTombstone } from '@/lib/sync-tombstones';
+import { deleteSpiritTransactional } from '@/lib/repositories/spirit-repository';
 
 const spiritsMemoryCache = new Map<string, Spirit[]>();
 
@@ -207,36 +208,36 @@ export function useSpiritCollection(activeJournalId: string | null) {
   const handleDelete = useCallback(
     async (id: string) => {
       try {
-        recordTombstone(id, 'spirit');
-        await db.spirits.delete(id);
+        await deleteSpiritTransactional(id);
+        let nextSelectedId: string | null | undefined = undefined;
         setSpirits((prev) => {
           const next = prev.filter((s) => s.id !== id);
           if (activeJournalId) {
             spiritsMemoryCache.set(activeJournalId, next);
           }
-          setSelectedId((currentId) => {
-            if (currentId === id) {
-              const nextId = next[0]?.id ?? null;
-              if (typeof window !== 'undefined') {
-                if (nextId) {
-                  sessionStorage.setItem(SESSION_SPIRIT_KEY, nextId);
-                } else {
-                  sessionStorage.removeItem(SESSION_SPIRIT_KEY);
-                }
-              }
-              return nextId;
-            }
-            return currentId;
-          });
+          nextSelectedId = next[0]?.id ?? null;
           return next;
         });
+        setSelectedId((currentId) => {
+          if (currentId === id) {
+            return nextSelectedId ?? null;
+          }
+          return currentId;
+        });
+        if (typeof window !== 'undefined' && selectedId === id) {
+          if (nextSelectedId) {
+            sessionStorage.setItem(SESSION_SPIRIT_KEY, nextSelectedId);
+          } else {
+            sessionStorage.removeItem(SESSION_SPIRIT_KEY);
+          }
+        }
         notifyDataMutated();
       } catch (err) {
         console.error('Aqua Vitaeum: Failed to delete spirit locally.', err);
         throw err;
       }
     },
-    [activeJournalId]
+    [activeJournalId, selectedId]
   );
 
   const handleNewNoteFromScan = useCallback(

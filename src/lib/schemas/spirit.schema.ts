@@ -1,11 +1,12 @@
+import { z } from 'zod';
 import {
   Spirit,
   SPIRIT_COLOURS,
   SPIRIT_COLOUR_HEX,
   SUPPORTED_CURRENCIES,
-  FlavorProfile,
 } from '@/types/spirit.types';
-import { generateUuid, isValidAbv } from '@/lib/spirit-utils';
+import { RADAR_DIMENSIONS, DEFAULT_JOURNAL_ID } from '@/data/radar-dimensions';
+import { DEFAULT_FLAVOR_PROFILE, generateUuid } from '@/lib/spirit-utils';
 
 export interface ValidationResult {
   valid: boolean;
@@ -47,19 +48,139 @@ const LEGACY_CHIP_ARRAY_FIELDS = [
   'barRole',
 ] as const;
 
-const RADAR_DIMENSIONS: (keyof FlavorProfile)[] = [
-  'fruity',
-  'floral',
-  'spicy',
-  'cereal',
-  'peaty',
-  'sulphury',
-  'feinty',
-  'nutty',
-  'woody',
-  'winey',
-  'chocolate',
-];
+const SAFE_DATA_IMAGE_REGEX =
+  /^data:image\/(jpeg|jpg|png|webp|gif|avif|heic|heif);base64,[A-Za-z0-9+/=\s]+$/i;
+
+/**
+ * Validates that an image string is either a safe base64 raster Data URL
+ * or a benign relative local asset path (never remote http/https tracking pixels,
+ * protocol-relative URLs, SVG data URLs, or javascript: URIs).
+ */
+export function isSafeImageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 7_000_000) return false;
+  if (SAFE_DATA_IMAGE_REGEX.test(trimmed)) return true;
+  // Block any scheme (http:, https:, javascript:, data:text/..., blob:, etc.) or protocol-relative //
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith('//')) {
+    return false;
+  }
+  return trimmed.length <= 500;
+}
+
+export const safeImageSchema = z
+  .string()
+  .refine(isSafeImageUrl, 'Image must be a safe base64 data:image URL or relative local path.');
+
+const chipItemSchema = z.string().refine((s) => s.trim().length > 0 && s.length <= 50, {
+  message: 'Chip must be a non-empty string up to 50 characters.',
+});
+
+const radarDimensionSchema = z.enum(RADAR_DIMENSIONS);
+
+export const flavorProfilePartialSchema = z
+  .object({
+    fruity: z.number().min(0).max(10).optional(),
+    floral: z.number().min(0).max(10).optional(),
+    spicy: z.number().min(0).max(10).optional(),
+    cereal: z.number().min(0).max(10).optional(),
+    peaty: z.number().min(0).max(10).optional(),
+    sulphury: z.number().min(0).max(10).optional(),
+    feinty: z.number().min(0).max(10).optional(),
+    nutty: z.number().min(0).max(10).optional(),
+    woody: z.number().min(0).max(10).optional(),
+    winey: z.number().min(0).max(10).optional(),
+    chocolate: z.number().min(0).max(10).optional(),
+  })
+  .strict();
+
+export const finishCurveParamsSchema = z.object({
+  startTime: z.number().min(0).max(30),
+  peakTime: z.number().min(0).max(30),
+  peakIntensity: z.number().min(0).max(10),
+  endTime: z.number().min(0).max(60),
+});
+
+export const embeddedCustomFlavorSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().refine((s) => s.trim().length > 0 && s.length <= 50),
+  emoji: z.string().max(16).optional(),
+  radarDimension: radarDimensionSchema,
+  categoryId: z.string().max(120).optional(),
+  color: z.string().max(32).optional(),
+  description: z.string().max(300).optional(),
+  subcategoryId: z.string().max(120).optional(),
+  updatedAt: z.string().optional(),
+});
+
+/**
+ * Zod v4 schema for validating partial Spirit payloads (e.g. UI form validation).
+ * Unknown keys are stripped automatically on parse.
+ */
+export const partialSpiritSchema = z.object({
+  id: z.string().min(1).max(150).optional(),
+  journalId: z.string().max(150).optional(),
+  spiritType: z
+    .string()
+    .refine((s) => s.trim().length > 0 && s.length <= 150, 'Valid spirit type is required.'),
+  distillery: z.string().max(150, 'Distillery name cannot exceed 150 characters.').optional(),
+  bottler: z.string().max(150, 'Bottler name cannot exceed 150 characters.').optional(),
+  name: z.string().max(150, 'Spirit name cannot exceed 150 characters.').optional(),
+  region: z.string().max(150, 'Region cannot exceed 150 characters.').optional(),
+  age: z.number().min(0).max(120, 'Age must be between 0 and 120 years.').optional(),
+  caskNo: z.string().max(100, 'Cask number cannot exceed 100 characters.').optional(),
+  abv: z.number().min(0).max(100, 'ABV must be a valid percentage between 0 and 100.').optional(),
+  dateTasted: z.string().max(50).optional(),
+  distillationDate: z.string().max(50, 'Distillation date cannot exceed 50 characters.').optional(),
+  bottlingDate: z.string().max(50, 'Bottling date cannot exceed 50 characters.').optional(),
+  rating100: z
+    .number()
+    .refine((n) => n === 0 || (n >= 1 && n <= 100), 'Rating score must be between 1 and 100.')
+    .optional(),
+  starRating: z.number().min(0).max(5).optional(),
+  barRole: z.array(chipItemSchema).optional(),
+  colour: z
+    .string()
+    .refine((c) => c === '' || VALID_COLOUR_SET.has(c), 'Invalid spirit colour choice.')
+    .optional(),
+  glance: z.array(chipItemSchema).optional(),
+  finish: z.string().max(200, 'Finish cannot exceed 200 characters.').optional(),
+  finishCharacter: z.array(chipItemSchema).optional(),
+  finishNotes: z.string().max(2000, 'Finish notes cannot exceed 2000 characters.').optional(),
+  finishCurves: z.record(z.string(), finishCurveParamsSchema).optional(),
+  noseProfile: flavorProfilePartialSchema.optional(),
+  tasteProfile: flavorProfilePartialSchema.optional(),
+  flavorTags: z.array(z.string()).optional(),
+  noseFlavorTags: z.array(z.string()).optional(),
+  tasteFlavorTags: z.array(z.string()).optional(),
+  noseTagIntensities: z.record(z.string(), z.number().min(0).max(10)).optional(),
+  tasteTagIntensities: z.record(z.string(), z.number().min(0).max(10)).optional(),
+  customFlavors: z.array(embeddedCustomFlavorSchema).optional(),
+  images: z.array(safeImageSchema).optional(),
+  thumbnailImage: safeImageSchema.optional(),
+  characteristics: z.array(chipItemSchema).optional(),
+  isCaskStrength: z.boolean().optional(),
+  addedColour: z.boolean().optional(),
+  chillFiltered: z.boolean().optional(),
+  tastingAdditions: z.array(chipItemSchema).optional(),
+  addedWater: z.boolean().optional(),
+  onTheRocks: z.boolean().optional(),
+  withChocolate: z.boolean().optional(),
+  servingNotes: z.string().max(500, 'Serving notes cannot exceed 500 characters.').optional(),
+  volumeMl: z.number().min(0).max(5000, 'Volume must be between 0 and 5000 ml.').optional(),
+  price: z.number().min(0).max(100000, 'Price must be a positive amount up to 100,000.').optional(),
+  currency: z.enum(SUPPORTED_CURRENCIES).optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+/**
+ * Full persisted Spirit Zod v4 schema.
+ * Enforces required identity fields (`id`, `name`, `spiritType`) and strips unknown keys.
+ */
+export const spiritRecordSchema = partialSpiritSchema.extend({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 150, 'Spirit ID is required.'),
+  name: z.string().max(150),
+});
 
 /**
  * Safely parses a date/timestamp string into epoch milliseconds, returning 0 on missing or invalid values (never NaN).
@@ -155,269 +276,57 @@ export function normalizeLegacySpirit(
 }
 
 /**
- * Validates a Spirit object against domain business rules.
+ * Validates a Spirit object against Zod v4 domain business rules.
  */
 export function validateSpirit(spirit: Partial<Spirit>): ValidationResult {
+  const result = partialSpiritSchema.safeParse(spirit);
+  if (result.success) {
+    return { valid: true, errors: {} };
+  }
+
   const errors: Record<string, string> = {};
-
-  if (
-    !spirit.spiritType ||
-    typeof spirit.spiritType !== 'string' ||
-    spirit.spiritType.trim().length === 0 ||
-    spirit.spiritType.length > 150
-  ) {
-    errors.spiritType = 'Valid spirit type is required.';
-  }
-
-  if (spirit.colour && (typeof spirit.colour !== 'string' || !VALID_COLOUR_SET.has(spirit.colour))) {
-    errors.colour = 'Invalid spirit colour choice.';
-  }
-
-  if (spirit.glance) {
-    if (!Array.isArray(spirit.glance)) {
-      errors.glance = 'Mouthfeel must be an array of choices.';
-    } else {
-      const hasInvalid = spirit.glance.some(
-        (g) => typeof g !== 'string' || g.trim().length === 0 || g.length > 50
-      );
-      if (hasInvalid) {
-        errors.glance = 'Invalid spirit mouthfeel choice(s).';
-      }
+  for (const issue of result.error.issues) {
+    const field = String(issue.path[0] ?? '_global');
+    if (!errors[field]) {
+      errors[field] = issue.message;
     }
   }
+  return { valid: false, errors };
+}
 
-  if (spirit.tastingAdditions) {
-    if (!Array.isArray(spirit.tastingAdditions)) {
-      errors.tastingAdditions = 'Tasting additions must be an array of choices.';
-    } else {
-      const hasInvalid = spirit.tastingAdditions.some(
-        (a) => typeof a !== 'string' || a.trim().length === 0 || a.length > 50
-      );
-      if (hasInvalid) {
-        errors.tastingAdditions = 'Invalid spirit tasting addition choice(s).';
-      }
-    }
-  }
+/**
+ * Parses and sanitizes an untrusted Spirit payload via Zod v4.
+ * Strips unknown keys and hydrates structural defaults so callers always receive a safe `Spirit`.
+ * Returns `null` if validation fails.
+ */
+export function parseSpiritData(data: unknown): Spirit | null {
+  const result = spiritRecordSchema.safeParse(data);
+  if (!result.success) return null;
 
-  if (spirit.characteristics) {
-    if (!Array.isArray(spirit.characteristics)) {
-      errors.characteristics = 'Characteristics must be an array of choices.';
-    } else {
-      const hasInvalid = spirit.characteristics.some(
-        (c) => typeof c !== 'string' || c.trim().length === 0 || c.length > 50
-      );
-      if (hasInvalid) {
-        errors.characteristics = 'Invalid spirit characteristic choice(s).';
-      }
-    }
-  }
-
-  if (spirit.finishCharacter) {
-    if (!Array.isArray(spirit.finishCharacter)) {
-      errors.finishCharacter = 'Finish character must be an array of choices.';
-    } else {
-      const hasInvalid = spirit.finishCharacter.some(
-        (fc) => typeof fc !== 'string' || fc.trim().length === 0 || fc.length > 50
-      );
-      if (hasInvalid) {
-        errors.finishCharacter = 'Invalid finish character choice(s).';
-      }
-    }
-  }
-
-  if (spirit.barRole) {
-    if (!Array.isArray(spirit.barRole)) {
-      errors.barRole = 'Bar role must be an array of choices.';
-    } else {
-      const hasInvalid = spirit.barRole.some(
-        (br) => typeof br !== 'string' || br.trim().length === 0 || br.length > 50
-      );
-      if (hasInvalid) {
-        errors.barRole = 'Invalid bar role choice(s).';
-      }
-    }
-  }
-
-  if (spirit.customFlavors) {
-    if (!Array.isArray(spirit.customFlavors)) {
-      errors.customFlavors = 'Custom flavors must be an array.';
-    } else {
-      const hasInvalid = spirit.customFlavors.some(
-        (f) =>
-          !f ||
-          typeof f.id !== 'string' ||
-          typeof f.name !== 'string' ||
-          f.name.trim().length === 0 ||
-          f.name.length > 50 ||
-          typeof f.radarDimension !== 'string'
-      );
-      if (hasInvalid) {
-        errors.customFlavors = 'Invalid custom flavor descriptor(s).';
-      }
-    }
-  }
-
-  if (spirit.finishCurves) {
-    for (const [tag, curve] of Object.entries(spirit.finishCurves)) {
-      if (
-        curve.startTime < 0 ||
-        curve.startTime > 30 ||
-        curve.peakTime < 0 ||
-        curve.peakTime > 30 ||
-        curve.endTime < 0 ||
-        curve.endTime > 60 ||
-        curve.peakIntensity < 0 ||
-        curve.peakIntensity > 10
-      ) {
-        errors.finishCurves = `Invalid curve parameters for ${tag}.`;
-        break;
-      }
-    }
-  }
-
-  if (spirit.abv !== undefined && !isValidAbv(spirit.abv)) {
-    errors.abv = 'ABV must be a valid percentage between 0 and 100.';
-  }
-
-  if (spirit.rating100 !== undefined && spirit.rating100 !== 0 && (spirit.rating100 < 1 || spirit.rating100 > 100)) {
-    errors.rating100 = 'Rating score must be between 1 and 100.';
-  }
-
-  if (spirit.age !== undefined && (spirit.age < 0 || spirit.age > 120)) {
-    errors.age = 'Age must be between 0 and 120 years.';
-  }
-
-  if (spirit.price !== undefined && (spirit.price < 0 || spirit.price > 100000)) {
-    errors.price = 'Price must be a positive amount up to 100,000.';
-  }
-
-  if (spirit.currency && !(SUPPORTED_CURRENCIES as readonly string[]).includes(spirit.currency)) {
-    errors.currency = 'Invalid currency choice.';
-  }
-
-  if (spirit.distillery && spirit.distillery.length > 150) {
-    errors.distillery = 'Distillery name cannot exceed 150 characters.';
-  }
-
-  if (spirit.bottler && (typeof spirit.bottler !== 'string' || spirit.bottler.length > 150)) {
-    errors.bottler = 'Bottler name cannot exceed 150 characters.';
-  }
-
-  if (spirit.name && spirit.name.length > 150) {
-    errors.name = 'Spirit name cannot exceed 150 characters.';
-  }
-
-  if (spirit.region && spirit.region.length > 150) {
-    errors.region = 'Region cannot exceed 150 characters.';
-  }
-
-  if (spirit.caskNo && spirit.caskNo.length > 100) {
-    errors.caskNo = 'Cask number cannot exceed 100 characters.';
-  }
-
-  if (spirit.finish && spirit.finish.length > 200) {
-    errors.finish = 'Finish cannot exceed 200 characters.';
-  }
-
-  if (spirit.distillationDate && (typeof spirit.distillationDate !== 'string' || spirit.distillationDate.length > 50)) {
-    errors.distillationDate = 'Distillation date cannot exceed 50 characters.';
-  }
-
-  if (spirit.bottlingDate && (typeof spirit.bottlingDate !== 'string' || spirit.bottlingDate.length > 50)) {
-    errors.bottlingDate = 'Bottling date cannot exceed 50 characters.';
-  }
-
-  if (spirit.servingNotes && (typeof spirit.servingNotes !== 'string' || spirit.servingNotes.length > 500)) {
-    errors.servingNotes = 'Serving notes cannot exceed 500 characters.';
-  }
-
-  if (spirit.finishNotes && spirit.finishNotes.length > 2000) {
-    errors.finishNotes = 'Finish notes cannot exceed 2000 characters.';
-  }
-
-  if (spirit.volumeMl !== undefined && (spirit.volumeMl < 0 || spirit.volumeMl > 5000)) {
-    errors.volumeMl = 'Volume must be between 0 and 5000 ml.';
-  }
-
-  // Boolean attributes validation
-  if (spirit.isCaskStrength !== undefined && typeof spirit.isCaskStrength !== 'boolean') {
-    errors.isCaskStrength = 'isCaskStrength must be a boolean.';
-  }
-  if (spirit.addedColour !== undefined && typeof spirit.addedColour !== 'boolean') {
-    errors.addedColour = 'addedColour must be a boolean.';
-  }
-  if (spirit.chillFiltered !== undefined && typeof spirit.chillFiltered !== 'boolean') {
-    errors.chillFiltered = 'chillFiltered must be a boolean.';
-  }
-  if (spirit.addedWater !== undefined && typeof spirit.addedWater !== 'boolean') {
-    errors.addedWater = 'addedWater must be a boolean.';
-  }
-  if (spirit.onTheRocks !== undefined && typeof spirit.onTheRocks !== 'boolean') {
-    errors.onTheRocks = 'onTheRocks must be a boolean.';
-  }
-  if (spirit.withChocolate !== undefined && typeof spirit.withChocolate !== 'boolean') {
-    errors.withChocolate = 'withChocolate must be a boolean.';
-  }
-
-  // Array attributes validation
-  if (spirit.flavorTags !== undefined && (!Array.isArray(spirit.flavorTags) || spirit.flavorTags.some(t => typeof t !== 'string'))) {
-    errors.flavorTags = 'flavorTags must be an array of strings.';
-  }
-  if (spirit.noseFlavorTags !== undefined && (!Array.isArray(spirit.noseFlavorTags) || spirit.noseFlavorTags.some(t => typeof t !== 'string'))) {
-    errors.noseFlavorTags = 'noseFlavorTags must be an array of strings.';
-  }
-  if (spirit.tasteFlavorTags !== undefined && (!Array.isArray(spirit.tasteFlavorTags) || spirit.tasteFlavorTags.some(t => typeof t !== 'string'))) {
-    errors.tasteFlavorTags = 'tasteFlavorTags must be an array of strings.';
-  }
-  if (spirit.images !== undefined && (!Array.isArray(spirit.images) || spirit.images.some(i => typeof i !== 'string'))) {
-    errors.images = 'images must be an array of strings.';
-  }
-
-  // Radar profiles validation
-  if (spirit.noseProfile !== undefined) {
-    if (typeof spirit.noseProfile !== 'object' || spirit.noseProfile === null) {
-      errors.noseProfile = 'noseProfile must be an object.';
-    } else {
-      for (const dim of RADAR_DIMENSIONS) {
-        const val = spirit.noseProfile[dim];
-        if (val !== undefined && (typeof val !== 'number' || val < 0 || val > 10)) {
-          errors.noseProfile = `Invalid noseProfile value for ${dim}. Must be a number between 0 and 10.`;
-          break;
-        }
-      }
-    }
-  }
-
-  if (spirit.tasteProfile !== undefined) {
-    if (typeof spirit.tasteProfile !== 'object' || spirit.tasteProfile === null) {
-      errors.tasteProfile = 'tasteProfile must be an object.';
-    } else {
-      for (const dim of RADAR_DIMENSIONS) {
-        const val = spirit.tasteProfile[dim];
-        if (val !== undefined && (typeof val !== 'number' || val < 0 || val > 10)) {
-          errors.tasteProfile = `Invalid tasteProfile value for ${dim}. Must be a number between 0 and 10.`;
-          break;
-        }
-      }
-    }
-  }
-
+  const parsed = result.data;
   return {
-    valid: Object.keys(errors).length === 0,
-    errors,
+    ...parsed,
+    id: parsed.id,
+    journalId: parsed.journalId || DEFAULT_JOURNAL_ID,
+    spiritType: parsed.spiritType,
+    distillery: parsed.distillery ?? '',
+    name: parsed.name,
+    region: parsed.region ?? '',
+    abv: parsed.abv ?? 0,
+    dateTasted: parsed.dateTasted ?? '',
+    rating100: parsed.rating100 ?? 0,
+    starRating: parsed.starRating ?? 0,
+    colour: parsed.colour || 'Amber',
+    finishNotes: parsed.finishNotes ?? '',
+    noseProfile: { ...DEFAULT_FLAVOR_PROFILE, ...(parsed.noseProfile ?? {}) },
+    tasteProfile: { ...DEFAULT_FLAVOR_PROFILE, ...(parsed.tasteProfile ?? {}) },
+    flavorTags: parsed.flavorTags ?? [],
   };
 }
 
 /**
- * Type-guard verifying that raw data is a valid Spirit record.
+ * Type-guard verifying that raw data is a valid Spirit record via Zod v4.
  */
 export function isValidSpiritData(data: unknown): data is Spirit {
-  if (!data || typeof data !== 'object') return false;
-  const spirit = data as Partial<Spirit>;
-  if (!spirit.id || typeof spirit.id !== 'string') return false;
-  if (typeof spirit.name !== 'string') return false;
-  if (!spirit.spiritType || typeof spirit.spiritType !== 'string') return false;
-
-  const validation = validateSpirit(spirit);
-  return validation.valid;
+  return spiritRecordSchema.safeParse(data).success;
 }

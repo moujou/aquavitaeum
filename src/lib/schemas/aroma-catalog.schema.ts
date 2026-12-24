@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   AromaCatalogSnapshot,
   CustomFlavorCategory,
@@ -6,25 +7,16 @@ import {
   FlavorProfile,
   StandardFlavorOverride,
 } from '@/types/spirit.types';
+import { RADAR_DIMENSIONS } from '@/data/radar-dimensions';
 import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 
 export const AROMA_CATALOG_SCHEMA_VERSION = 1;
 
 export const VALID_AROMA_RADAR_DIMENSIONS: ReadonlySet<keyof FlavorProfile> = new Set<
   keyof FlavorProfile
->([
-  'fruity',
-  'floral',
-  'spicy',
-  'cereal',
-  'peaty',
-  'sulphury',
-  'feinty',
-  'nutty',
-  'woody',
-  'winey',
-  'chocolate',
-]);
+>(RADAR_DIMENSIONS);
+
+const radarDimSchema = z.enum(RADAR_DIMENSIONS);
 
 function sanitizeIsoTimestamp(value: unknown): string | undefined {
   if (typeof value !== 'string' || !value.trim()) return undefined;
@@ -32,13 +24,56 @@ function sanitizeIsoTimestamp(value: unknown): string | undefined {
   return ms > 0 ? new Date(ms).toISOString() : undefined;
 }
 
+const rawCustomFlavorSchema = z.object({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  name: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  emoji: z.string().max(16),
+  radarDimension: radarDimSchema,
+  categoryId: z.unknown().optional(),
+  color: z.unknown().optional(),
+  description: z.unknown().optional(),
+  subcategoryId: z.unknown().optional(),
+  updatedAt: z.unknown().optional(),
+});
+
+const rawStandardOverrideSchema = z.object({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  name: z.object({
+    EN: z.string(),
+    DE: z.string(),
+  }),
+  radarDimension: radarDimSchema,
+  categoryId: z.unknown().optional(),
+  emoji: z.unknown().optional(),
+  color: z.unknown().optional(),
+  description: z.unknown().optional(),
+  subcategoryId: z.unknown().optional(),
+  deleted: z.unknown().optional(),
+  updatedAt: z.unknown().optional(),
+});
+
+const rawCustomCategorySchema = z.object({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  name: z.string().max(120),
+  emoji: z.string().max(16),
+  color: z.string().refine((s) => s.trim().length > 0 && s.length <= 32),
+  radarDimension: radarDimSchema,
+  deleted: z.unknown().optional(),
+  updatedAt: z.unknown().optional(),
+});
+
+const rawCustomSubcategorySchema = z.object({
+  id: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  name: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  categoryId: z.string().refine((s) => s.trim().length > 0 && s.length <= 120),
+  emoji: z.unknown().optional(),
+  updatedAt: z.unknown().optional(),
+});
+
 export function sanitizeCustomFlavorDescriptor(raw: unknown): CustomFlavorDescriptor | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const cf = raw as Partial<CustomFlavorDescriptor>;
-  if (typeof cf.id !== 'string' || !cf.id.trim() || cf.id.length > 120) return null;
-  if (typeof cf.name !== 'string' || !cf.name.trim() || cf.name.length > 120) return null;
-  if (typeof cf.emoji !== 'string' || cf.emoji.length > 16) return null;
-  if (!cf.radarDimension || !VALID_AROMA_RADAR_DIMENSIONS.has(cf.radarDimension)) return null;
+  const res = rawCustomFlavorSchema.safeParse(raw);
+  if (!res.success) return null;
+  const cf = res.data;
 
   return {
     id: cf.id.trim(),
@@ -63,18 +98,9 @@ export function sanitizeCustomFlavorDescriptor(raw: unknown): CustomFlavorDescri
 }
 
 export function sanitizeStandardFlavorOverride(raw: unknown): StandardFlavorOverride | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const ov = raw as Partial<StandardFlavorOverride>;
-  if (typeof ov.id !== 'string' || !ov.id.trim() || ov.id.length > 120) return null;
-  if (!ov.radarDimension || !VALID_AROMA_RADAR_DIMENSIONS.has(ov.radarDimension)) return null;
-  if (
-    !ov.name ||
-    typeof ov.name !== 'object' ||
-    typeof ov.name.EN !== 'string' ||
-    typeof ov.name.DE !== 'string'
-  ) {
-    return null;
-  }
+  const res = rawStandardOverrideSchema.safeParse(raw);
+  if (!res.success) return null;
+  const ov = res.data;
 
   return {
     id: ov.id.trim(),
@@ -101,16 +127,11 @@ export function sanitizeStandardFlavorOverride(raw: unknown): StandardFlavorOver
 }
 
 export function sanitizeCustomFlavorCategory(raw: unknown): CustomFlavorCategory | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const cat = raw as Partial<CustomFlavorCategory>;
-  if (typeof cat.id !== 'string' || !cat.id.trim() || cat.id.length > 120) return null;
+  const res = rawCustomCategorySchema.safeParse(raw);
+  if (!res.success) return null;
+  const cat = res.data;
   const isDeleted = Boolean(cat.deleted);
-  if (typeof cat.name !== 'string' || (!isDeleted && !cat.name.trim()) || cat.name.length > 120) {
-    return null;
-  }
-  if (typeof cat.emoji !== 'string' || cat.emoji.length > 16) return null;
-  if (typeof cat.color !== 'string' || !cat.color.trim() || cat.color.length > 32) return null;
-  if (!cat.radarDimension || !VALID_AROMA_RADAR_DIMENSIONS.has(cat.radarDimension)) return null;
+  if (!isDeleted && !cat.name.trim()) return null;
 
   return {
     id: cat.id.trim(),
@@ -124,13 +145,9 @@ export function sanitizeCustomFlavorCategory(raw: unknown): CustomFlavorCategory
 }
 
 export function sanitizeCustomFlavorSubcategory(raw: unknown): CustomFlavorSubcategory | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const sub = raw as Partial<CustomFlavorSubcategory>;
-  if (typeof sub.id !== 'string' || !sub.id.trim() || sub.id.length > 120) return null;
-  if (typeof sub.name !== 'string' || !sub.name.trim() || sub.name.length > 120) return null;
-  if (typeof sub.categoryId !== 'string' || !sub.categoryId.trim() || sub.categoryId.length > 120) {
-    return null;
-  }
+  const res = rawCustomSubcategorySchema.safeParse(raw);
+  if (!res.success) return null;
+  const sub = res.data;
 
   return {
     id: sub.id.trim(),
@@ -221,7 +238,10 @@ export function sanitizeAromaCatalogSnapshot(raw: unknown): AromaCatalogSnapshot
   }
 
   return {
-    version: typeof obj.version === 'number' && obj.version > 0 ? obj.version : AROMA_CATALOG_SCHEMA_VERSION,
+    version:
+      typeof obj.version === 'number' && obj.version > 0
+        ? obj.version
+        : AROMA_CATALOG_SCHEMA_VERSION,
     updatedAt: sanitizeIsoTimestamp(obj.updatedAt) ?? new Date().toISOString(),
     customFlavors,
     standardOverrides,
@@ -229,8 +249,4 @@ export function sanitizeAromaCatalogSnapshot(raw: unknown): AromaCatalogSnapshot
     customSubcategories,
     deletedDefaultSubcategories,
   };
-}
-
-export function isValidAromaCatalogSnapshot(raw: unknown): raw is AromaCatalogSnapshot {
-  return sanitizeAromaCatalogSnapshot(raw) !== null;
 }

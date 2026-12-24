@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import {
   AiModelPreference,
-  getStoredAiApiKey,
+  hasConfiguredAiApiKey,
   setStoredAiApiKey,
   removeStoredAiApiKey,
   getMaskedAiApiKey,
@@ -29,12 +29,14 @@ import { cn } from '@/lib/utils';
 
 export function AiAssistantSettingsSection() {
   const { language } = useLanguage();
-  const [storedKey, setStoredKey] = useState<string | null>(() => {
-    return typeof window !== 'undefined' ? getStoredAiApiKey() : null;
+  // Never store the raw API key in React state (prevents inspection via React DevTools)
+  const [maskedKey, setMaskedKey] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return hasConfiguredAiApiKey() ? getMaskedAiApiKey() : null;
   });
   const [inputKey, setInputKey] = useState('');
   const [isEditing, setIsEditing] = useState<boolean>(() => {
-    return typeof window !== 'undefined' ? !getStoredAiApiKey() : true;
+    return typeof window !== 'undefined' ? !hasConfiguredAiApiKey() : true;
   });
   const [showKeyText, setShowKeyText] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -50,9 +52,9 @@ export function AiAssistantSettingsSection() {
 
   useEffect(() => {
     const handleKeyChanged = () => {
-      const key = getStoredAiApiKey();
-      setStoredKey(key);
-      if (!key) {
+      const configured = hasConfiguredAiApiKey();
+      setMaskedKey(configured ? getMaskedAiApiKey() : null);
+      if (!configured) {
         setIsEditing(true);
       }
     };
@@ -73,7 +75,7 @@ export function AiAssistantSettingsSection() {
       const res = await testAiAssistantConnection(cleanKey, language as 'DE' | 'EN');
       if (res.success) {
         setStoredAiApiKey(cleanKey);
-        setStoredKey(cleanKey);
+        setMaskedKey(getMaskedAiApiKey(cleanKey));
         setInputKey('');
         setIsEditing(false);
         setTestResult({
@@ -101,11 +103,11 @@ export function AiAssistantSettingsSection() {
   };
 
   const handleLiveTest = async () => {
-    if (!storedKey) return;
+    if (!maskedKey) return;
     setIsTesting(true);
     setTestResult(null);
     try {
-      const res = await testAiAssistantConnection(storedKey, language as 'DE' | 'EN');
+      const res = await testAiAssistantConnection(undefined, language as 'DE' | 'EN');
       setTestResult({
         type: res.success ? 'success' : 'error',
         message: res.message,
@@ -123,7 +125,7 @@ export function AiAssistantSettingsSection() {
 
   const handleRemove = () => {
     removeStoredAiApiKey();
-    setStoredKey(null);
+    setMaskedKey(null);
     setInputKey('');
     setIsEditing(true);
     setTestResult({
@@ -135,7 +137,7 @@ export function AiAssistantSettingsSection() {
     });
   };
 
-  const hasActiveKey = Boolean(storedKey && storedKey.length > 0);
+  const hasActiveKey = Boolean(maskedKey && maskedKey.length > 0);
 
   return (
     <div className="flex flex-col p-4 sm:p-5 border-t border-[var(--parchment-divider)] transition-colors">
@@ -174,7 +176,7 @@ export function AiAssistantSettingsSection() {
               <Key size={16} className="text-[var(--forest-green)] shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-mono text-[var(--sepia-text)] font-semibold truncate tracking-wider">
-                  {getMaskedAiApiKey(storedKey || '')}
+                  {maskedKey}
                 </p>
                 <p className="text-[11px] text-[var(--sepia-muted)] truncate">
                   {language === 'DE' ? 'Lokal auf diesem Gerät gespeichert' : 'Stored locally on this device'}
@@ -198,7 +200,8 @@ export function AiAssistantSettingsSection() {
               <button
                 type="button"
                 onClick={() => {
-                  setInputKey(storedKey || '');
+                  // Never pre-fill existing key back into editable DOM input
+                  setInputKey('');
                   setIsEditing(true);
                   setTestResult(null);
                 }}

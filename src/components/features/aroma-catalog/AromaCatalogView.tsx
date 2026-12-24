@@ -31,7 +31,25 @@ import {
   Spirit,
 } from '@/types/spirit.types';
 import { JournalWithStats } from '@/hooks/useJournals';
-import { db } from '@/lib/db';
+import {
+  getAllSpirits,
+  bulkPurgeAromasFromSpirits,
+  bulkRenameAromaInSpirits,
+} from '@/lib/repositories/spirit-repository';
+import {
+  AromaDeleteSource,
+  doesTagMatchDescriptor,
+  doesTagMatchCustomFlavor,
+  doesTagMatchAromaSource,
+  purgeDeletedAromasFromSpirit,
+} from '@/lib/flavor-matching';
+export type { AromaDeleteSource };
+export {
+  doesTagMatchDescriptor,
+  doesTagMatchCustomFlavor,
+  doesTagMatchAromaSource,
+  purgeDeletedAromasFromSpirit,
+};
 import {
   DATA_MUTATED_EVENT,
   REMOTE_SYNC_COMPLETED_EVENT,
@@ -64,10 +82,6 @@ interface SpiritAromaMatch {
   inTaste: boolean;
 }
 
-export type AromaDeleteSource =
-  | { type: 'custom'; cf: CustomFlavorDescriptor }
-  | { type: 'standard'; desc: FlavorDescriptor };
-
 export interface UnifiedAromaRow {
   id: string;
   name: string;
@@ -78,92 +92,6 @@ export interface UnifiedAromaRow {
   radarDimension: keyof FlavorProfile;
   matches: SpiritAromaMatch[];
   source: AromaDeleteSource;
-}
-
-export function doesTagMatchDescriptor(tag: string, desc: FlavorDescriptor): boolean {
-  const tLower = tag.trim().toLowerCase();
-  if (!tLower) return false;
-  if (
-    tLower === desc.id.toLowerCase() ||
-    tLower === desc.name.EN.toLowerCase() ||
-    tLower === desc.name.DE.toLowerCase()
-  ) {
-    return true;
-  }
-  return (desc.aliases || []).some((a) => a.toLowerCase() === tLower);
-}
-
-export function doesTagMatchCustomFlavor(tag: string, cf: CustomFlavorDescriptor): boolean {
-  const tLower = tag.trim().toLowerCase();
-  if (!tLower) return false;
-  const cfName = cf.name.trim().toLowerCase();
-  const cfWithEmoji = cf.emoji ? `${cf.emoji} ${cf.name}`.trim().toLowerCase() : '';
-  return tLower === cf.id.toLowerCase() || tLower === cfName || (cfWithEmoji !== '' && tLower === cfWithEmoji);
-}
-
-export function doesTagMatchAromaSource(tag: string, source: AromaDeleteSource): boolean {
-  if (source.type === 'custom') {
-    return doesTagMatchCustomFlavor(tag, source.cf);
-  }
-  return doesTagMatchDescriptor(tag, source.desc);
-}
-
-/**
- * Purges one or more deleted aromas from a Spirit record (tags, intensities, and finish decay curves).
- * Returns the cleaned Spirit object if any field was modified, or null if unaffected.
- */
-export function purgeDeletedAromasFromSpirit(
-  spirit: Spirit,
-  deletedSources: AromaDeleteSource[]
-): Spirit | null {
-  if (deletedSources.length === 0) return null;
-
-  const isDeletedTag = (tag: string) =>
-    deletedSources.some((src) => doesTagMatchAromaSource(tag, src));
-
-  let changed = false;
-
-  const filterTags = (tags?: string[]) => {
-    if (!tags) return tags;
-    const next = tags.filter((t) => !isDeletedTag(t));
-    if (next.length !== tags.length) {
-      changed = true;
-    }
-    return next;
-  };
-
-  const filterRecord = <T,>(rec?: Record<string, T>) => {
-    if (!rec) return rec;
-    const next: Record<string, T> = {};
-    for (const [k, v] of Object.entries(rec)) {
-      if (isDeletedTag(k)) {
-        changed = true;
-      } else {
-        next[k] = v;
-      }
-    }
-    return next;
-  };
-
-  const nextNoseTags = filterTags(spirit.noseFlavorTags);
-  const nextTasteTags = filterTags(spirit.tasteFlavorTags);
-  const nextLegacyTags = filterTags(spirit.flavorTags) ?? [];
-  const nextNoseIntensities = filterRecord(spirit.noseTagIntensities);
-  const nextTasteIntensities = filterRecord(spirit.tasteTagIntensities);
-  const nextFinishCurves = filterRecord(spirit.finishCurves);
-
-  if (!changed) return null;
-
-  return {
-    ...spirit,
-    noseFlavorTags: nextNoseTags,
-    tasteFlavorTags: nextTasteTags,
-    flavorTags: nextLegacyTags,
-    noseTagIntensities: nextNoseIntensities,
-    tasteTagIntensities: nextTasteIntensities,
-    finishCurves: nextFinishCurves,
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 export function AromaCatalogView({
@@ -223,7 +151,7 @@ export function AromaCatalogView({
     setCustomCategories([...getStoredCustomCategories()]);
     setCustomSubcategories([...getStoredCustomSubcategories(language)]);
     try {
-      const spirits = await db.spirits.toArray();
+      const spirits = await getAllSpirits();
       setAllSpirits(spirits);
     } catch {
       // ignore in environments without full indexedDB
@@ -334,29 +262,12 @@ export function AromaCatalogView({
       });
 
       try {
-        const spirits = await db.spirits.toArray();
-        for (const s of spirits) {
-          const matchesOld = (t: string) =>
-            t.trim().toLowerCase() === oldPrimaryEN.toLowerCase() ||
-            t.trim().toLowerCase() === oldPrimaryDE.toLowerCase();
-
-          const hasInNose = (s.noseFlavorTags || []).some(matchesOld);
-          const hasInTaste = (s.tasteFlavorTags || []).some(matchesOld);
-          const hasInLegacy = (s.flavorTags || []).some(matchesOld);
-
-          if (hasInNose || hasInTaste || hasInLegacy) {
-            const replaceTag = (tags?: string[]) =>
-              tags?.map((t) => (matchesOld(t) ? saved.name : t));
-            await db.spirits.put({
-              ...s,
-              noseFlavorTags: replaceTag(s.noseFlavorTags),
-              tasteFlavorTags: replaceTag(s.tasteFlavorTags),
-              flavorTags: replaceTag(s.flavorTags) || [],
-            });
-          }
-        }
-      } catch {
-        // ignore in non-db tests
+        const matchesOld = (t: string) =>
+          t.trim().toLowerCase() === oldPrimaryEN.toLowerCase() ||
+          t.trim().toLowerCase() === oldPrimaryDE.toLowerCase();
+        await bulkRenameAromaInSpirits(matchesOld, saved.name);
+      } catch (err) {
+        console.error('[Aqua Vitaeum] Failed to cascade aroma rename in IndexedDB:', err);
       }
     } else if (editingFlavor) {
       const oldName = editingFlavor.name;
@@ -364,31 +275,10 @@ export function AromaCatalogView({
 
       if (oldName.toLowerCase() !== saved.name.toLowerCase()) {
         try {
-          const spirits = await db.spirits.toArray();
-          for (const s of spirits) {
-            let changed = false;
-            const replaceTag = (tags?: string[]) =>
-              tags?.map((t) => {
-                if (t.trim().toLowerCase() === oldName.toLowerCase()) {
-                  changed = true;
-                  return saved.name;
-                }
-                return t;
-              });
-            const nextNose = replaceTag(s.noseFlavorTags);
-            const nextTaste = replaceTag(s.tasteFlavorTags);
-            const nextLegacy = replaceTag(s.flavorTags);
-            if (changed) {
-              await db.spirits.put({
-                ...s,
-                noseFlavorTags: nextNose,
-                tasteFlavorTags: nextTaste,
-                flavorTags: nextLegacy || [],
-              });
-            }
-          }
-        } catch {
-          // ignore
+          const matchesOld = (t: string) => t.trim().toLowerCase() === oldName.toLowerCase();
+          await bulkRenameAromaInSpirits(matchesOld, saved.name);
+        } catch (err) {
+          console.error('[Aqua Vitaeum] Failed to cascade custom aroma rename in IndexedDB:', err);
         }
       }
     } else {
@@ -672,17 +562,11 @@ export function AromaCatalogView({
 
     const deletedSources = selectedAromaRows.map((r) => r.source);
 
-    // 1. Cleanly purge deleted aromas from all affected tasting notes in IndexedDB
+    // 1. Transactionally purge deleted aromas from all affected tasting notes in IndexedDB
     try {
-      const spirits = await db.spirits.toArray();
-      for (const s of spirits) {
-        const cleaned = purgeDeletedAromasFromSpirit(s, deletedSources);
-        if (cleaned) {
-          await db.spirits.put(cleaned);
-        }
-      }
-    } catch {
-      // ignore in environments without full IndexedDB
+      await bulkPurgeAromasFromSpirits(deletedSources);
+    } catch (err) {
+      console.error('[Aqua Vitaeum] Failed to cascade aroma deletion in IndexedDB:', err);
     }
 
     // 2. Delete selected aromas from catalog storage
@@ -731,15 +615,9 @@ export function AromaCatalogView({
     const deleted = deleteCustomCategory(catToDelete.id);
     if (deleted && catDeletedSources.length > 0) {
       try {
-        const spirits = await db.spirits.toArray();
-        for (const s of spirits) {
-          const cleaned = purgeDeletedAromasFromSpirit(s, catDeletedSources);
-          if (cleaned) {
-            await db.spirits.put(cleaned);
-          }
-        }
-      } catch {
-        // ignore in environments without full IndexedDB
+        await bulkPurgeAromasFromSpirits(catDeletedSources);
+      } catch (err) {
+        console.error('[Aqua Vitaeum] Failed to cascade category deletion in IndexedDB:', err);
       }
     }
 

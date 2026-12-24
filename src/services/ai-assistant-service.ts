@@ -4,9 +4,9 @@
  * Provides spirit identification, metadata extraction (ABV, distillery, casks, age),
  * and official distillery tasting notes using Google Gemini Flash models with typed output.
  *
- * Keys are loaded from:
- * 1. Environment variables (.env.local locally, GitHub Secrets in production)
- * 2. Optional customKey override
+ * Strict 100% BYOK (Bring Your Own Key):
+ * - No server proxy and NO build-time NEXT_PUBLIC_GEMINI_API_KEY bundle injection.
+ * - Each user supplies their own Gemini API key stored locally on their device.
  */
 
 import {
@@ -183,6 +183,31 @@ export function hasConfiguredAiApiKey(): boolean {
   return !!getActiveAiApiKey();
 }
 
+export type AiErrorKind =
+  | 'auth'
+  | 'rate_limit'
+  | 'unavailable'
+  | 'not_found'
+  | 'bad_request'
+  | 'network'
+  | 'timeout'
+  | 'parse'
+  | 'unknown';
+
+export class AiError extends Error {
+  public readonly kind: AiErrorKind;
+  public readonly status?: number;
+
+  constructor(kind: AiErrorKind, message: string, status?: number) {
+    super(message);
+    this.name = 'AiError';
+    this.kind = kind;
+    this.status = status;
+  }
+}
+
+export const AI_REQUEST_TIMEOUT_MS = 30_000;
+
 export function getActiveAiApiKey(customOverride?: string): string | undefined {
   if (customOverride && customOverride.trim().length > 0) {
     return customOverride.trim();
@@ -191,9 +216,7 @@ export function getActiveAiApiKey(customOverride?: string): string | undefined {
   if (stored) {
     return stored;
   }
-  if (process.env.NEXT_PUBLIC_GEMINI_API_KEY && process.env.NEXT_PUBLIC_GEMINI_API_KEY.trim().length > 0) {
-    return process.env.NEXT_PUBLIC_GEMINI_API_KEY.trim();
-  }
+  // Strict BYOK: never read or bundle NEXT_PUBLIC_GEMINI_API_KEY
   return undefined;
 }
 
@@ -807,28 +830,38 @@ export function formatLocalizedAiError(
       : 'API rate limit reached. Please wait a moment or try again later.';
   }
 
-  // 3. Invalid API Key / 400 / 401 / 403 Permission Denied
+  // 3. Invalid API Key / 401 / 403 Permission Denied / 400 API_KEY_INVALID
   if (
-    status === 400 ||
     status === 401 ||
     status === 403 ||
-    /api_key_invalid|api key not valid|invalid api key|permission_denied|unauthenticated|ungültiger google gemini api-key/i.test(
-      msg
-    )
+    /api_key_invalid|api key not valid|invalid api key|permission_denied|unauthenticated/i.test(msg)
   ) {
     return language === 'DE'
       ? 'Ungültiger Google Gemini API-Key. Bitte prüfe deinen Schlüssel in den Profil-Einstellungen.'
       : 'Invalid Google Gemini API Key. Please check your key in the Profile settings.';
   }
 
-  // 4. Network / Offline / Fetch errors
+  if (status === 400) {
+    return language === 'DE'
+      ? 'Anfrage konnte vom KI-Dienst nicht verarbeitet werden (z. B. Bild zu groß oder ungültiges Format).'
+      : 'The AI service could not process this request (e.g., image too large or invalid format).';
+  }
+
+  // 4. Timeout / Abort
+  if (/aborted|timeout/i.test(msg)) {
+    return language === 'DE'
+      ? 'Zeitüberschreitung bei der KI-Anfrage. Bitte versuche es erneut.'
+      : 'The AI request timed out. Please try again.';
+  }
+
+  // 5. Network / Offline / Fetch errors
   if (/failed to fetch|networkerror|network offline|load failed|fetch failed|err_internet_disconnected/i.test(msg)) {
     return language === 'DE'
       ? 'Keine Verbindung zum KI-Dienst möglich. Bitte prüfe deine Internetverbindung und versuche es erneut.'
       : 'Could not connect to the AI service (Network offline). Please check your internet connection and try again.';
   }
 
-  // 5. Model not found / unsupported
+  // 6. Model not found / unsupported
   if (status === 404 || /not found|no longer available|is not supported/i.test(msg)) {
     return language === 'DE'
       ? 'Das KI-Modell ist vorübergehend nicht erreichbar. Bitte versuche es in Kürze erneut.'
@@ -845,6 +878,35 @@ export function formatLocalizedAiError(
     : `The AI analysis could not be completed at this moment${cleanMsg ? ` (${cleanMsg})` : '.'}`;
 }
 
+function classifyHttpErrorKind(status: number, errMsg: string): AiErrorKind {
+  if (
+    status === 401 ||
+    status === 403 ||
+    /api_key_invalid|api key not valid|invalid api key|permission_denied|unauthenticated/i.test(
+      errMsg
+    )
+  ) {
+    return 'auth';
+  }
+  if (status === 429) return 'rate_limit';
+  if (status === 400) return 'bad_request';
+  if (
+    status === 404 ||
+    /not found|no longer available|is not supported/i.test(errMsg)
+  ) {
+    return 'not_found';
+  }
+  if (
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    /high demand|overloaded|unavailable/i.test(errMsg)
+  ) {
+    return 'unavailable';
+  }
+  return 'unknown';
+}
+
 async function executeGeminiContentRequest(
   apiKey: string,
   payload: Record<string, unknown>,
@@ -854,9 +916,15 @@ async function executeGeminiContentRequest(
   const candidates = getModelCandidates(modelPreference);
   let lastError = '';
   let lastStatus: number | undefined = undefined;
+  let lastKind: AiErrorKind = 'unknown';
   let hitRateLimit = false;
 
   for (const model of candidates) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS)
+      : undefined;
+
     try {
       const url = `${GEMINI_BASE_URL}/${model}:generateContent`;
       const response = await fetch(url, {
@@ -866,6 +934,7 @@ async function executeGeminiContentRequest(
           'x-goog-api-key': apiKey,
         },
         body: JSON.stringify(payload),
+        ...(controller ? { signal: controller.signal } : {}),
       });
 
       if (response.status === 429) {
@@ -873,32 +942,28 @@ async function executeGeminiContentRequest(
         hitRateLimit = true;
         lastError = 'Rate Limit';
         lastStatus = 429;
+        lastKind = 'rate_limit';
         continue;
-      }
-
-      if (response.status === 400 || response.status === 401 || response.status === 403) {
-        const errorData = await response.json().catch(() => ({}));
-        const errMsg = errorData?.error?.message || `HTTP ${response.status}`;
-        throw new Error(formatLocalizedAiError(errMsg, response.status, language));
       }
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         const errMsg = errorData?.error?.message || `HTTP ${response.status}`;
+        const kind = classifyHttpErrorKind(response.status, errMsg);
         lastError = errMsg;
         lastStatus = response.status;
+        lastKind = kind;
 
-        // If model version is not available OR currently overloaded (503 / high demand), seamlessly try next candidate model
-        if (
-          response.status === 404 ||
-          response.status === 503 ||
-          response.status === 502 ||
-          response.status === 504 ||
-          /not found|no longer available|is not supported|high demand|overloaded|unavailable/i.test(errMsg)
-        ) {
+        // If model version is unavailable or overloaded, seamlessly try the next candidate model
+        if (kind === 'not_found' || kind === 'unavailable') {
           continue;
         }
-        throw new Error(formatLocalizedAiError(errMsg, response.status, language));
+
+        throw new AiError(
+          kind,
+          formatLocalizedAiError(errMsg, response.status, language),
+          response.status
+        );
       }
 
       const data = await response.json();
@@ -907,33 +972,45 @@ async function executeGeminiContentRequest(
         return rawText;
       }
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      if (
-        /not found|no longer available|is not supported/i.test(errMsg)
-      ) {
-        continue;
-      }
-      if (
-        /stark ausgelastet|experiencing high demand|Kontingent|rate limit|Ungültiger Google Gemini API-Key|Invalid Google Gemini API Key|Keine Verbindung|Could not connect/i.test(
-          errMsg
-        )
-      ) {
+      if (err instanceof AiError) {
+        if (err.kind === 'not_found' || err.kind === 'unavailable' || err.kind === 'rate_limit') {
+          continue;
+        }
         throw err;
       }
-      throw new Error(formatLocalizedAiError(errMsg, lastStatus, language));
+
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new AiError('timeout', formatLocalizedAiError('timeout', undefined, language));
+      }
+
+      const errMsg = err instanceof Error ? err.message : String(err);
+      if (/not found|no longer available|is not supported/i.test(errMsg)) {
+        continue;
+      }
+
+      throw new AiError('network', formatLocalizedAiError(errMsg, lastStatus, language), lastStatus);
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 
   if (hitRateLimit) {
-    throw new Error(formatLocalizedAiError('Rate Limit', 429, language));
+    throw new AiError('rate_limit', formatLocalizedAiError('Rate Limit', 429, language), 429);
   }
 
-  throw new Error(
+  throw new AiError(
+    lastKind,
     formatLocalizedAiError(
-      lastError || (language === 'DE' ? 'Kein passendes Gemini-Modell erreichbar.' : 'No matching Gemini model reachable.'),
+      lastError ||
+        (language === 'DE'
+          ? 'Kein passendes Gemini-Modell erreichbar.'
+          : 'No matching Gemini model reachable.'),
       lastStatus,
       language
-    )
+    ),
+    lastStatus
   );
 }
 

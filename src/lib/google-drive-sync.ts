@@ -1,20 +1,20 @@
 import { db } from '@/lib/db';
 import { AromaCatalogSnapshot, Journal, Spirit } from '@/types/spirit.types';
 import {
-  isValidSpiritData,
   normalizeLegacySpirit,
   parseSafeTimestamp,
+  parseSpiritData,
 } from '@/lib/schemas/spirit.schema';
-import { isValidJournalData } from '@/lib/schemas/journal.schema';
+import { isValidJournalData, parseJournalData } from '@/lib/schemas/journal.schema';
 import { sanitizeAromaCatalogSnapshot } from '@/lib/schemas/aroma-catalog.schema';
+import { parseDeletionsManifest } from '@/lib/schemas/deletions.schema';
 import { notifyRemoteSyncCompleted } from '@/lib/sync-events';
 import { generateUuid } from '@/lib/spirit-utils';
+import { DEFAULT_JOURNAL_ID } from '@/data/radar-dimensions';
 import {
   getTombstones,
   isTombstoned,
-  removeTombstone,
   mergeRemoteTombstones,
-  type TombstoneType,
 } from '@/lib/sync-tombstones';
 import { aromaCatalogStore } from '@/lib/aroma-catalog-store';
 import {
@@ -22,6 +22,12 @@ import {
   AromaCatalogDriveSync,
   AromaCatalogMerger,
 } from '@/lib/aroma-catalog-sync';
+import {
+  importJournalsAndSpiritsTransactional,
+  purgeTombstonedLocals,
+  rehomeOrphanedSpirits,
+  upsertSpiritIfNewer,
+} from '@/lib/repositories/spirit-repository';
 
 // ─── Constants & Types ────────────────────────────────────────────────────────
 
@@ -29,7 +35,31 @@ export const GOOGLE_DRIVE_ROOT_FOLDER = 'Aqua Vitaeum';
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const JOURNAL_METADATA_FILE = '_journal.json';
 export const DELETIONS_MANIFEST_FILE = '_deletions.json';
+export const DRIVE_REQUEST_TIMEOUT_MS = 20_000;
+export const DRIVE_LIST_PAGE_SIZE = 1000;
 export { AROMA_CATALOG_FILE };
+
+export type DriveErrorKind =
+  | 'auth'
+  | 'forbidden'
+  | 'not_found'
+  | 'rate_limit'
+  | 'server'
+  | 'network'
+  | 'timeout'
+  | 'unknown';
+
+export class DriveApiError extends Error {
+  public readonly kind: DriveErrorKind;
+  public readonly status?: number;
+
+  constructor(kind: DriveErrorKind, message: string, status?: number) {
+    super(message);
+    this.name = 'DriveApiError';
+    this.kind = kind;
+    this.status = status;
+  }
+}
 
 export interface SyncStats {
   pushedSpirits: number;
@@ -51,11 +81,12 @@ export interface AquaVitaeumFullBackup {
   aromaCatalog?: AromaCatalogSnapshot;
 }
 
-interface GoogleDriveFile {
+export interface GoogleDriveFile {
   id: string;
   name: string;
   mimeType: string;
   modifiedTime?: string;
+  appProperties?: Record<string, string>;
 }
 
 // ─── 1. Google Identity Services (GIS) Token Client ───────────────────────────
@@ -68,10 +99,10 @@ declare global {
           initTokenClient: (config: {
             client_id: string;
             scope: string;
-            callback: (response: { access_token?: string; error?: string }) => void;
+            callback: (response: { access_token?: string; error?: string; expires_in?: number }) => void;
             error_callback?: (err: unknown) => void;
           }) => {
-            requestAccessToken: () => void;
+            requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
           };
         };
       };
@@ -139,9 +170,7 @@ export async function requestGoogleAccessToken(
         },
       });
 
-      (client as unknown as { requestAccessToken: (config?: { prompt?: string }) => void }).requestAccessToken(
-        prompt ? { prompt } : { prompt: '' }
-      );
+      client.requestAccessToken(prompt ? { prompt } : { prompt: '' });
     } catch (err) {
       reject(err);
     }
@@ -150,10 +179,28 @@ export async function requestGoogleAccessToken(
 
 // ─── 2. Google Drive REST API v3 Helpers ──────────────────────────────────────
 
+function classifyDriveStatus(status: number): DriveErrorKind {
+  if (status === 401) return 'auth';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not_found';
+  if (status === 429) return 'rate_limit';
+  if (status >= 500) return 'server';
+  return 'unknown';
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function driveApiFetch(
   endpoint: string,
   token: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  maxRetries = 2
 ): Promise<Response> {
   const url = endpoint.startsWith('https://')
     ? endpoint
@@ -162,12 +209,82 @@ async function driveApiFetch(
   const headers = new Headers(options.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
 
-  const res = await fetch(url, { ...options, headers });
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => '');
-    throw new Error(`Google Drive API error (${res.status}): ${errorText || res.statusText}`);
+  let attempt = 0;
+  while (true) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), DRIVE_REQUEST_TIMEOUT_MS)
+      : undefined;
+
+    try {
+      const res = await fetch(url, {
+        ...options,
+        headers,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+
+      if (res.ok) {
+        return res;
+      }
+
+      if (isRetryableStatus(res.status) && attempt < maxRetries) {
+        attempt++;
+        await sleep(150 * Math.pow(2, attempt - 1));
+        continue;
+      }
+
+      const errorText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+      const kind = classifyDriveStatus(res.status);
+      throw new DriveApiError(
+        kind,
+        `Google Drive API error (${res.status}): ${errorText || res.statusText || kind}`,
+        res.status
+      );
+    } catch (err) {
+      if (err instanceof DriveApiError) {
+        throw err;
+      }
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new DriveApiError('timeout', 'Google Drive request timed out.');
+      }
+      if (attempt < maxRetries) {
+        attempt++;
+        await sleep(150 * Math.pow(2, attempt - 1));
+        continue;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      throw new DriveApiError('network', message);
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
+    }
   }
-  return res;
+}
+
+async function listAllDrivePages(
+  token: string,
+  query: string,
+  fields: string
+): Promise<GoogleDriveFile[]> {
+  const results: GoogleDriveFile[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const endpoint = `files?q=${encodeURIComponent(query)}&pageSize=${DRIVE_LIST_PAGE_SIZE}&fields=${encodeURIComponent(`nextPageToken,files(${fields})`)}${tokenParam}`;
+    const res = await driveApiFetch(endpoint, token);
+    const data = (await res.json()) as {
+      files?: GoogleDriveFile[];
+      nextPageToken?: string;
+    };
+    if (Array.isArray(data.files)) {
+      results.push(...data.files);
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+
+  return results;
 }
 
 /**
@@ -206,39 +323,41 @@ export async function findOrCreateDriveFolder(
 }
 
 /**
- * Lists all subfolders inside a parent folder in Google Drive
+ * Lists all subfolders inside a parent folder in Google Drive (full pagination)
  */
 export async function listDriveSubfolders(
   token: string,
   parentId: string
 ): Promise<GoogleDriveFile[]> {
   const query = `mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`;
-  const res = await driveApiFetch(`files?q=${encodeURIComponent(query)}&fields=files(id,name,modifiedTime)`, token);
-  const data = await res.json();
-  return data.files || [];
+  return listAllDrivePages(token, query, 'id,name,modifiedTime');
 }
 
 /**
- * Lists all files inside a parent folder in Google Drive
+ * Lists all files inside a parent folder in Google Drive (full pagination + appProperties)
  */
 export async function listDriveFiles(
   token: string,
   parentId: string
 ): Promise<GoogleDriveFile[]> {
   const query = `'${parentId}' in parents and mimeType!='application/vnd.google-apps.folder' and trashed=false`;
-  const res = await driveApiFetch(`files?q=${encodeURIComponent(query)}&fields=files(id,name,mimeType,modifiedTime)`, token);
-  const data = await res.json();
-  return data.files || [];
+  return listAllDrivePages(token, query, 'id,name,mimeType,modifiedTime,appProperties');
 }
 
 /**
- * Deletes a file or folder from Google Drive
+ * Deletes a file or folder from Google Drive.
+ * Returns `true` if deleted (or already absent with 404); throws `DriveApiError` on network/auth errors.
  */
-export async function deleteDriveFile(token: string, fileId: string): Promise<void> {
+export async function deleteDriveFile(token: string, fileId: string): Promise<boolean> {
   try {
     await driveApiFetch(`files/${fileId}`, token, { method: 'DELETE' });
+    return true;
   } catch (err) {
+    if (err instanceof DriveApiError && err.kind === 'not_found') {
+      return false;
+    }
     console.warn(`[Aqua Vitaeum Sync] Failed to delete file ${fileId} in Drive:`, err);
+    return false;
   }
 }
 
@@ -254,35 +373,68 @@ export async function renameDriveFile(token: string, fileId: string, newName: st
 }
 
 /**
- * Reads and parses a JSON file from Google Drive
+ * Reads and parses a JSON file from Google Drive.
+ * Propagates `DriveApiError` for network/auth/server failures so transient outages
+ * are never miscounted as corrupt user files. Returns `null` only on invalid JSON syntax.
  */
 export async function readDriveJsonFile<T>(
   token: string,
   fileId: string
 ): Promise<T | null> {
+  const res = await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, token);
   try {
-    const res = await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, token);
     return (await res.json()) as T;
   } catch (err) {
-    console.warn(`Failed to parse Drive file ${fileId}:`, err);
+    console.warn(`[Aqua Vitaeum Sync] Failed to parse JSON in Drive file ${fileId}:`, err);
     return null;
   }
 }
 
 /**
- * Writes or updates a JSON file inside a parent folder in Google Drive
+ * Writes or updates a JSON file inside a parent folder in Google Drive,
+ * optionally stamping custom `appProperties` (such as `recordUpdatedAt` for clock-skew-free delta sync).
  */
 export async function writeDriveJsonFile(
   token: string,
   parentId: string,
   fileName: string,
   data: unknown,
-  existingFileId?: string
+  existingFileId?: string,
+  appProperties?: Record<string, string>
 ): Promise<string> {
   const fileContent = JSON.stringify(data, null, 2);
+  const boundary = '-------314159265358979323846';
+  const delimiter = `\r\n--${boundary}\r\n`;
+  const closeDelimiter = `\r\n--${boundary}--`;
 
   if (existingFileId) {
-    // Update existing file content
+    if (appProperties && Object.keys(appProperties).length > 0) {
+      const metadata = { appProperties };
+      const multipartBody =
+        delimiter +
+        'Content-Type: application/json\r\n\r\n' +
+        JSON.stringify(metadata) +
+        delimiter +
+        'Content-Type: application/json\r\n\r\n' +
+        fileContent +
+        closeDelimiter;
+
+      const res = await driveApiFetch(
+        `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`,
+        token,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': `multipart/related; boundary=${boundary}`,
+          },
+          body: multipartBody,
+        }
+      );
+      const updated = await res.json();
+      return updated.id;
+    }
+
+    // Update existing file content only
     const res = await driveApiFetch(
       `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`,
       token,
@@ -297,15 +449,14 @@ export async function writeDriveJsonFile(
   }
 
   // Create new file via multipart upload
-  const boundary = '-------314159265358979323846';
-  const delimiter = `\r\n--${boundary}\r\n`;
-  const closeDelimiter = `\r\n--${boundary}--`;
-
-  const metadata = {
+  const metadata: Record<string, unknown> = {
     name: fileName,
     parents: [parentId],
     mimeType: 'application/json',
   };
+  if (appProperties && Object.keys(appProperties).length > 0) {
+    metadata.appProperties = appProperties;
+  }
 
   const multipartRequestBody =
     delimiter +
@@ -350,6 +501,182 @@ export function getDriveSpiritFileName(spiritId: string): string {
 
 export { isValidSpiritData } from '@/lib/schemas/spirit.schema';
 
+interface RemoteFolderEntry {
+  folderId: string;
+  folderName: string;
+  metaFileId?: string;
+  metaRecordUpdatedAt?: string;
+  metaModifiedTime?: string;
+  files: GoogleDriveFile[];
+}
+
+interface SpiritPullCounters {
+  pulledSpirits: number;
+  pushedSpirits: number;
+  deletedRemotes: number;
+  skippedInvalidFiles: number;
+}
+
+async function processFolderSpiritFiles(
+  token: string,
+  folderId: string,
+  canonicalTargetFolderId: string,
+  folderFiles: GoogleDriveFile[],
+  journalId: string,
+  localSpiritMap: Map<string, Spirit>,
+  counters: SpiritPullCounters
+): Promise<void> {
+  // ─── 6a. Canonical spirit files (spirit_<UUID>.json) ─────────────────────
+  const canonicalSpiritFiles = folderFiles.filter(
+    (f) => f.name.startsWith('spirit_') && f.name.endsWith('.json')
+  );
+
+  for (const file of canonicalSpiritFiles) {
+    const extractedId = file.name.slice('spirit_'.length, -'.json'.length);
+
+    // Fast check: Is this UUID tombstoned?
+    if (isTombstoned(extractedId)) {
+      if (await deleteDriveFile(token, file.id)) {
+        counters.deletedRemotes++;
+      }
+      continue;
+    }
+
+    const localSpirit = localSpiritMap.get(extractedId);
+    const localTime = localSpirit
+      ? parseSafeTimestamp(localSpirit.updatedAt || localSpirit.dateTasted)
+      : 0;
+
+    // True record-level delta check via appProperties.recordUpdatedAt (avoids Drive clock skew & idle re-downloads)
+    const stampedRemoteTime = parseSafeTimestamp(file.appProperties?.recordUpdatedAt);
+    if (localSpirit && stampedRemoteTime > 0 && stampedRemoteTime <= localTime) {
+      continue;
+    }
+
+    // Legacy file without appProperties: only skip if Drive's modifiedTime is older/equal than localTime
+    const remoteModifiedTime = parseSafeTimestamp(file.modifiedTime);
+    if (localSpirit && stampedRemoteTime === 0 && remoteModifiedTime > 0 && remoteModifiedTime <= localTime) {
+      continue;
+    }
+
+    const parsedData = await readDriveJsonFile<unknown>(token, file.id);
+    const originalRemoteTimestamp =
+      parsedData && typeof parsedData === 'object'
+        ? ((parsedData as Partial<Spirit>).updatedAt || (parsedData as Partial<Spirit>).dateTasted)
+        : undefined;
+
+    const { normalized, repaired } = normalizeLegacySpirit(parsedData, {
+      fallbackId: extractedId,
+      fallbackJournalId: journalId,
+      fillMissingTimestamps: true,
+    });
+
+    const validatedSpirit = parseSpiritData(normalized);
+    if (!validatedSpirit) {
+      console.warn(`[Aqua Vitaeum Sync] Skipping invalid file in Drive: ${file.name}`);
+      counters.skippedInvalidFiles++;
+      continue;
+    }
+
+    validatedSpirit.journalId = journalId;
+
+    if (isTombstoned(validatedSpirit.id, originalRemoteTimestamp)) {
+      if (await deleteDriveFile(token, file.id)) {
+        counters.deletedRemotes++;
+      }
+      continue;
+    }
+
+    // If a structural legacy issue was repaired on pull, bump updatedAt so Step 8 heals Drive too
+    if (repaired) {
+      validatedSpirit.updatedAt = new Date().toISOString();
+    }
+
+    // Compare record-level updatedAt (NOT Drive modifiedTime) to prevent redundant overwrites & Lost-Update races
+    const remoteRecordTime = parseSafeTimestamp(
+      validatedSpirit.updatedAt || validatedSpirit.dateTasted
+    );
+
+    if (!localSpirit || repaired || remoteRecordTime > localTime) {
+      const result = await upsertSpiritIfNewer(validatedSpirit, { forceOverwrite: repaired });
+      if (result.written) {
+        localSpiritMap.set(result.spirit.id, result.spirit);
+        counters.pulledSpirits++;
+      }
+    }
+  }
+
+  // ─── 6b. Automatic Legacy Migration Sweep (Non-Destructive on Invalid Files) ─
+  const legacyFiles = folderFiles.filter(
+    (f) =>
+      f.name !== JOURNAL_METADATA_FILE &&
+      f.name.endsWith('.json') &&
+      !f.name.startsWith('spirit_')
+  );
+
+  for (const file of legacyFiles) {
+    const parsedData = await readDriveJsonFile<unknown>(token, file.id);
+    const originalRemoteTimestamp =
+      parsedData && typeof parsedData === 'object'
+        ? ((parsedData as Partial<Spirit>).updatedAt || (parsedData as Partial<Spirit>).dateTasted)
+        : undefined;
+
+    const { normalized, repaired } = normalizeLegacySpirit(parsedData, {
+      fallbackJournalId: journalId,
+      fillMissingTimestamps: true,
+    });
+
+    const validatedLegacy = parseSpiritData(normalized);
+    if (validatedLegacy) {
+      validatedLegacy.journalId = journalId;
+
+      if (isTombstoned(validatedLegacy.id, originalRemoteTimestamp)) {
+        if (await deleteDriveFile(token, file.id)) {
+          counters.deletedRemotes++;
+        }
+      } else {
+        if (repaired) {
+          validatedLegacy.updatedAt = new Date().toISOString();
+        }
+        const localSpirit = localSpiritMap.get(validatedLegacy.id);
+        if (!localSpirit) {
+          const result = await upsertSpiritIfNewer(validatedLegacy);
+          if (result.written) {
+            localSpiritMap.set(result.spirit.id, result.spirit);
+            counters.pulledSpirits++;
+          }
+        }
+        // Upload as canonical spirit_<id>.json into the primary folder
+        const canonicalName = getDriveSpiritFileName(validatedLegacy.id);
+        const canonicalAlreadyExists =
+          folderId === canonicalTargetFolderId &&
+          canonicalSpiritFiles.some((f) => f.name === canonicalName);
+        if (!canonicalAlreadyExists) {
+          const spiritToUpload = localSpiritMap.get(validatedLegacy.id) || validatedLegacy;
+          await writeDriveJsonFile(
+            token,
+            canonicalTargetFolderId,
+            canonicalName,
+            spiritToUpload,
+            undefined,
+            { recordUpdatedAt: spiritToUpload.updatedAt || spiritToUpload.dateTasted || '' }
+          );
+          counters.pushedSpirits++;
+        }
+        // Delete old legacy duplicate from Drive only after canonical copy is safely stored
+        if (await deleteDriveFile(token, file.id)) {
+          counters.deletedRemotes++;
+        }
+      }
+    } else {
+      console.warn(
+        `[Aqua Vitaeum Sync] Skipping unrecognized or invalid legacy file in Drive: ${file.name}`
+      );
+      counters.skippedInvalidFiles++;
+    }
+  }
+}
+
 /**
  * Executes a full bidirectional sync with Google Drive using transparent folder hierarchy:
  * Aqua Vitaeum/
@@ -358,25 +685,26 @@ export { isValidSpiritData } from '@/lib/schemas/spirit.schema';
  *      └── spirit_[UUID].json
  */
 export async function performGoogleDriveSync(token: string): Promise<SyncStats> {
-  let pushedSpirits = 0;
-  let pulledSpirits = 0;
+  const counters: SpiritPullCounters = {
+    pushedSpirits: 0,
+    pulledSpirits: 0,
+    deletedRemotes: 0,
+    skippedInvalidFiles: 0,
+  };
   let pushedJournals = 0;
   let pulledJournals = 0;
-  let deletedRemotes = 0;
-  let skippedInvalidFiles = 0;
 
   // 1. Ensure Root "Aqua Vitaeum" folder exists in Drive
   const rootFolderId = await findOrCreateDriveFolder(token, GOOGLE_DRIVE_ROOT_FOLDER);
   const rootFiles = await listDriveFiles(token, rootFolderId);
 
-  // 2. Sync Deletions Manifest (_deletions.json in Root folder)
+  // 2. Sync Deletions Manifest (_deletions.json in Root folder) with Zod validation
   const remoteDeletionsFile = rootFiles.find((f) => f.name === DELETIONS_MANIFEST_FILE);
   if (remoteDeletionsFile) {
-    const remoteDeletions = await readDriveJsonFile<{
-      deletions?: Record<string, { type?: TombstoneType; deletedAt: string }>;
-    }>(token, remoteDeletionsFile.id);
-    if (remoteDeletions?.deletions) {
-      mergeRemoteTombstones(remoteDeletions.deletions);
+    const rawDeletions = await readDriveJsonFile<unknown>(token, remoteDeletionsFile.id);
+    const validatedDeletions = parseDeletionsManifest(rawDeletions);
+    if (validatedDeletions) {
+      mergeRemoteTombstones(validatedDeletions);
     }
   }
 
@@ -392,103 +720,114 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
   );
   const aromaSyncResult = await aromaSync.sync(rootFolderId, rootFiles);
   if (aromaSyncResult.skippedInvalidRemote) {
-    skippedInvalidFiles++;
+    counters.skippedInvalidFiles++;
   }
 
-  // 3. Purge any locally stored spirits/journals that are tombstoned
-  let deletedLocals = 0;
-  const localSpiritsBefore = await db.spirits.toArray();
-  for (const s of localSpiritsBefore) {
-    if (isTombstoned(s.id, s.updatedAt || s.dateTasted)) {
-      await db.spirits.delete(s.id);
-      deletedLocals++;
-    }
-  }
-  const localJournalsBefore = await db.journals.toArray();
-  for (const j of localJournalsBefore) {
-    if (isTombstoned(j.id, j.updatedAt || j.createdAt)) {
-      await db.journals.delete(j.id);
-      await db.spirits.where('journalId').equals(j.id).delete();
-      deletedLocals++;
-    }
-  }
+  // 3. Transactionally purge locally stored spirits/journals that are tombstoned
+  const deletedLocals = await purgeTombstonedLocals(isTombstoned);
 
   // 4. Load all active local records from Dexie IndexedDB
   const localJournals = await db.journals.toArray();
   const localSpirits = await db.spirits.toArray();
   const localSpiritMap = new Map<string, Spirit>(localSpirits.map((s) => [s.id, s]));
 
-  // 5. Scan remote Google Drive folder structure
+  // 5. Scan remote Google Drive folder structure (fully paginated)
   const remoteJournalFolders = await listDriveSubfolders(token, rootFolderId);
   const seenRemoteJournalIds = new Set<string>();
-  const remoteFolderByJournalId = new Map<
-    string,
-    { folderId: string; folderName: string; metaFileId?: string; metaModifiedTime?: string }
-  >();
+  const remoteFolderByJournalId = new Map<string, RemoteFolderEntry>();
 
-  // 6. Process Remote Journals & Tasting Cards -> Pull into local IndexedDB with Delta optimization
+  // 6. Process Remote Journals & Tasting Cards -> Pull into local IndexedDB with Record-Level Delta LWW
   for (const folder of remoteJournalFolders) {
-    // Check if this folder is tombstoned
     if (isTombstoned(folder.id) || isTombstoned(folder.name)) {
-      await deleteDriveFile(token, folder.id);
-      deletedRemotes++;
+      if (await deleteDriveFile(token, folder.id)) {
+        counters.deletedRemotes++;
+      }
       continue;
     }
 
     const folderFiles = await listDriveFiles(token, folder.id);
     const journalMetaFile = folderFiles.find((f) => f.name === JOURNAL_METADATA_FILE);
 
-    let journalId = folder.id; // fallback
+    let journalId = folder.id;
     let journalName = folder.name;
     let journalDescription: string | undefined = undefined;
     let journalCreatedAt = new Date().toISOString();
     let journalUpdatedAt = new Date().toISOString();
     let journalCoverImage: string | undefined = undefined;
+    let journalColor: string | undefined = undefined;
 
     if (journalMetaFile) {
-      const meta = await readDriveJsonFile<Partial<Journal>>(token, journalMetaFile.id);
-      if (meta && meta.name) {
-        journalId = meta.id || journalId;
-        journalName = meta.name;
-        journalDescription = meta.description;
-        journalCreatedAt = meta.createdAt || journalCreatedAt;
-        journalUpdatedAt = meta.updatedAt || journalUpdatedAt;
-        journalCoverImage = meta.coverImage;
+      const rawMeta = await readDriveJsonFile<unknown>(token, journalMetaFile.id);
+      const parsedMeta = parseJournalData(rawMeta);
+      if (parsedMeta) {
+        journalId = parsedMeta.id || journalId;
+        journalName = parsedMeta.name;
+        journalDescription = parsedMeta.description;
+        journalCreatedAt = parsedMeta.createdAt;
+        journalUpdatedAt = parsedMeta.updatedAt;
+        journalCoverImage = parsedMeta.coverImage;
+        journalColor = parsedMeta.color;
+      } else if (rawMeta && typeof rawMeta === 'object' && typeof (rawMeta as Partial<Journal>).name === 'string') {
+        // Graceful fallback for partial legacy _journal.json missing id
+        const partial = rawMeta as Partial<Journal>;
+        const withId = parseJournalData({ ...partial, id: partial.id || folder.id });
+        if (withId) {
+          journalId = withId.id;
+          journalName = withId.name;
+          journalDescription = withId.description;
+          journalCreatedAt = withId.createdAt;
+          journalUpdatedAt = withId.updatedAt;
+          journalCoverImage = withId.coverImage;
+          journalColor = withId.color;
+        }
       }
     }
 
-    // Check if the parsed journal ID is tombstoned
     if (isTombstoned(journalId, journalUpdatedAt)) {
-      await deleteDriveFile(token, folder.id);
-      deletedRemotes++;
+      if (await deleteDriveFile(token, folder.id)) {
+        counters.deletedRemotes++;
+      }
       continue;
     }
 
-    // Check for duplicate folders on Drive for the same remote journal ID (e.g. from past rename anomalies)
-    if (seenRemoteJournalIds.has(journalId)) {
-      await deleteDriveFile(token, folder.id);
-      deletedRemotes++;
-      continue;
-    }
-    seenRemoteJournalIds.add(journalId);
-
-    // Check if local journal exists by ID or by Name
+    // Resolve local journal match (by ID or case-insensitive name)
     const existingLocalJournal = localJournals.find(
       (j) => j.id === journalId || j.name.toLowerCase() === journalName.toLowerCase()
     );
+    const resolvedJournalId = existingLocalJournal ? existingLocalJournal.id : journalId;
+
+    // Safe Duplicate Folder Handling (C1): merge all spirits from duplicate folder BEFORE deleting it!
+    if (seenRemoteJournalIds.has(resolvedJournalId)) {
+      const primaryFolder = remoteFolderByJournalId.get(resolvedJournalId);
+      const targetFolderId = primaryFolder ? primaryFolder.folderId : folder.id;
+      await processFolderSpiritFiles(
+        token,
+        folder.id,
+        targetFolderId,
+        folderFiles,
+        resolvedJournalId,
+        localSpiritMap,
+        counters
+      );
+      if (await deleteDriveFile(token, folder.id)) {
+        counters.deletedRemotes++;
+      }
+      continue;
+    }
+    seenRemoteJournalIds.add(resolvedJournalId);
 
     if (!existingLocalJournal) {
       await db.journals.put({
-        id: journalId,
+        id: resolvedJournalId,
         name: journalName,
         description: journalDescription,
         createdAt: journalCreatedAt,
         updatedAt: journalUpdatedAt,
         coverImage: journalCoverImage,
+        color: journalColor,
       });
       pulledJournals++;
     } else {
-      journalId = existingLocalJournal.id;
       const localDate = parseSafeTimestamp(existingLocalJournal.updatedAt || existingLocalJournal.createdAt);
       const remoteDate = parseSafeTimestamp(journalUpdatedAt || journalCreatedAt);
       const shouldAdoptCover = !existingLocalJournal.coverImage && !!journalCoverImage;
@@ -499,174 +838,46 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
           description: journalDescription || existingLocalJournal.description,
           updatedAt: journalUpdatedAt,
           coverImage: journalCoverImage || existingLocalJournal.coverImage,
+          ...(journalColor ? { color: journalColor } : {}),
         });
         pulledJournals++;
       }
     }
 
-    // Index remote folder by the resolved local journalId so Step 8 matches in-place even after name-matching
-    remoteFolderByJournalId.set(journalId, {
+    remoteFolderByJournalId.set(resolvedJournalId, {
       folderId: folder.id,
       folderName: folder.name,
       metaFileId: journalMetaFile?.id,
+      metaRecordUpdatedAt: journalMetaFile?.appProperties?.recordUpdatedAt || journalUpdatedAt,
       metaModifiedTime: journalMetaFile?.modifiedTime,
+      files: folderFiles,
     });
 
-    // ─── 6a. Canonical spirit files (spirit_<UUID>.json) ─────────────────────
-    const canonicalSpiritFiles = folderFiles.filter(
-      (f) => f.name.startsWith('spirit_') && f.name.endsWith('.json')
+    await processFolderSpiritFiles(
+      token,
+      folder.id,
+      folder.id,
+      folderFiles,
+      resolvedJournalId,
+      localSpiritMap,
+      counters
     );
-
-    for (const file of canonicalSpiritFiles) {
-      const extractedId = file.name.slice('spirit_'.length, -'.json'.length);
-
-      // Fast check: Is this UUID tombstoned?
-      if (isTombstoned(extractedId)) {
-        await deleteDriveFile(token, file.id);
-        deletedRemotes++;
-        continue;
-      }
-
-      const localSpirit = localSpiritMap.get(extractedId);
-      const remoteFileTime = parseSafeTimestamp(file.modifiedTime);
-      const localTime = localSpirit
-        ? parseSafeTimestamp(localSpirit.updatedAt || localSpirit.dateTasted)
-        : 0;
-
-      // Only download if missing locally OR remote is newer
-      if (!localSpirit || remoteFileTime > localTime) {
-        const parsedData = await readDriveJsonFile<unknown>(token, file.id);
-        const originalRemoteTimestamp =
-          parsedData && typeof parsedData === 'object'
-            ? ((parsedData as Partial<Spirit>).updatedAt || (parsedData as Partial<Spirit>).dateTasted)
-            : undefined;
-
-        const { normalized, repaired } = normalizeLegacySpirit(parsedData, {
-          fallbackId: extractedId,
-          fallbackJournalId: journalId,
-          fillMissingTimestamps: true,
-        });
-
-        if (!isValidSpiritData(normalized)) {
-          console.warn(`[Aqua Vitaeum Sync] Skipping invalid file in Drive: ${file.name}`);
-          skippedInvalidFiles++;
-          continue;
-        }
-
-        const remoteSpirit = normalized as Spirit;
-        remoteSpirit.journalId = journalId;
-
-        if (isTombstoned(remoteSpirit.id, originalRemoteTimestamp)) {
-          await deleteDriveFile(token, file.id);
-          deletedRemotes++;
-          continue;
-        }
-
-        // If a structural legacy issue was repaired on pull, bump updatedAt so Step 8 heals Drive too
-        if (repaired) {
-          remoteSpirit.updatedAt = new Date().toISOString();
-        }
-
-        if (!localSpirit) {
-          await db.spirits.put(remoteSpirit);
-          localSpiritMap.set(remoteSpirit.id, remoteSpirit);
-          pulledSpirits++;
-        } else {
-          const mergedSpirit: Spirit = {
-            ...remoteSpirit,
-            thumbnailImage: remoteSpirit.thumbnailImage || localSpirit.thumbnailImage,
-            images:
-              remoteSpirit.images && remoteSpirit.images.length > 0
-                ? remoteSpirit.images
-                : localSpirit.images,
-          };
-          await db.spirits.put(mergedSpirit);
-          localSpiritMap.set(remoteSpirit.id, mergedSpirit);
-          pulledSpirits++;
-        }
-      }
-    }
-
-    // ─── 6b. Automatic Legacy Migration Sweep (Non-Destructive on Invalid Files) ─
-    // Migrates valid legacy files ([Distillery] - [Name].json) to canonical spirit_<id>.json
-    const legacyFiles = folderFiles.filter(
-      (f) =>
-        f.name !== JOURNAL_METADATA_FILE &&
-        f.name.endsWith('.json') &&
-        !f.name.startsWith('spirit_')
-    );
-
-    for (const file of legacyFiles) {
-      const parsedData = await readDriveJsonFile<unknown>(token, file.id);
-      const originalRemoteTimestamp =
-        parsedData && typeof parsedData === 'object'
-          ? ((parsedData as Partial<Spirit>).updatedAt || (parsedData as Partial<Spirit>).dateTasted)
-          : undefined;
-
-      const { normalized, repaired } = normalizeLegacySpirit(parsedData, {
-        fallbackJournalId: journalId,
-        fillMissingTimestamps: true,
-      });
-
-      if (isValidSpiritData(normalized)) {
-        const legacySpirit = normalized as Spirit;
-        legacySpirit.journalId = journalId;
-
-        if (isTombstoned(legacySpirit.id, originalRemoteTimestamp)) {
-          // It's a deleted spirit -> remove legacy file
-          await deleteDriveFile(token, file.id);
-          deletedRemotes++;
-        } else {
-          if (repaired) {
-            legacySpirit.updatedAt = new Date().toISOString();
-          }
-          // Active spirit: Ensure stored locally, upload canonical spirit_<id>.json, and delete legacy duplicate
-          const localSpirit = localSpiritMap.get(legacySpirit.id);
-          if (!localSpirit) {
-            await db.spirits.put(legacySpirit);
-            localSpiritMap.set(legacySpirit.id, legacySpirit);
-            pulledSpirits++;
-          }
-          // Upload as canonical spirit_<id>.json
-          const canonicalName = getDriveSpiritFileName(legacySpirit.id);
-          const canonicalAlreadyExists = canonicalSpiritFiles.some((f) => f.name === canonicalName);
-          if (!canonicalAlreadyExists) {
-            await writeDriveJsonFile(token, folder.id, canonicalName, localSpirit || legacySpirit);
-            pushedSpirits++;
-          }
-          // Delete old legacy duplicate from Drive
-          await deleteDriveFile(token, file.id);
-          deletedRemotes++;
-        }
-      } else {
-        // Non-destructive: skip unrecognized/invalid legacy files without deleting user data
-        console.warn(`[Aqua Vitaeum Sync] Skipping unrecognized or invalid legacy file in Drive: ${file.name}`);
-        skippedInvalidFiles++;
-      }
-    }
   }
 
-  // 7. Reload local state after pull
+  // 7. Reload local state after pull & re-home orphaned spirits transactionally
   const refreshedLocalJournals = await db.journals.toArray();
-  const refreshedLocalSpirits = await db.spirits.toArray();
-
-  // Safety net: re-home any local spirits whose journalId is missing or orphaned so they are never skipped on push
   const validLocalJournalIds = new Set(refreshedLocalJournals.map((j) => j.id));
   const fallbackPushJournalId =
-    refreshedLocalJournals.find((j) => j.id === 'default-compendium')?.id ??
+    refreshedLocalJournals.find((j) => j.id === DEFAULT_JOURNAL_ID)?.id ??
     refreshedLocalJournals[0]?.id;
 
   if (fallbackPushJournalId) {
-    for (const spirit of refreshedLocalSpirits) {
-      if (!spirit.journalId || !validLocalJournalIds.has(spirit.journalId)) {
-        spirit.journalId = fallbackPushJournalId;
-        spirit.updatedAt = new Date().toISOString();
-        await db.spirits.put(spirit);
-      }
-    }
+    await rehomeOrphanedSpirits(fallbackPushJournalId, validLocalJournalIds);
   }
 
-  // 8. Push Local Journals & Spirits to Google Drive (In-Place Folder Rename + UUID filenames)
+  const refreshedLocalSpirits = await db.spirits.toArray();
+
+  // 8. Push Local Journals & Spirits to Google Drive (In-Place Folder Rename + UUID filenames + appProperties)
   for (const journal of refreshedLocalJournals) {
     if (isTombstoned(journal.id)) continue;
 
@@ -674,15 +885,18 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
     let journalFolderId: string;
     let existingMetaFileId: string | undefined;
     let remoteMetaTime = 0;
+    let folderFiles: GoogleDriveFile[];
 
     const existingRemoteFolder = remoteFolderByJournalId.get(journal.id);
 
     if (existingRemoteFolder) {
       journalFolderId = existingRemoteFolder.folderId;
       existingMetaFileId = existingRemoteFolder.metaFileId;
-      remoteMetaTime = parseSafeTimestamp(existingRemoteFolder.metaModifiedTime);
+      remoteMetaTime =
+        parseSafeTimestamp(existingRemoteFolder.metaRecordUpdatedAt) ||
+        parseSafeTimestamp(existingRemoteFolder.metaModifiedTime);
+      folderFiles = existingRemoteFolder.files;
 
-      // In-place rename if the human-readable folder name on Drive doesn't match the updated journal name
       if (existingRemoteFolder.folderName !== targetFolderName) {
         try {
           await renameDriveFile(token, journalFolderId, targetFolderName);
@@ -696,19 +910,20 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
       }
     } else {
       journalFolderId = await findOrCreateDriveFolder(token, targetFolderName, rootFolderId);
-      const folderFiles = await listDriveFiles(token, journalFolderId);
+      folderFiles = await listDriveFiles(token, journalFolderId);
       const existingMetaFile = folderFiles.find((f) => f.name === JOURNAL_METADATA_FILE);
       existingMetaFileId = existingMetaFile?.id;
-      remoteMetaTime = parseSafeTimestamp(existingMetaFile?.modifiedTime);
+      remoteMetaTime =
+        parseSafeTimestamp(existingMetaFile?.appProperties?.recordUpdatedAt) ||
+        parseSafeTimestamp(existingMetaFile?.modifiedTime);
     }
 
-    const folderFiles = await listDriveFiles(token, journalFolderId);
     const existingMetaFile = existingMetaFileId
       ? folderFiles.find((f) => f.id === existingMetaFileId)
       : folderFiles.find((f) => f.name === JOURNAL_METADATA_FILE);
 
-    // Delta check for journal metadata
-    const localJournalTime = parseSafeTimestamp(journal.updatedAt || journal.createdAt);
+    const localJournalUpdatedAt = journal.updatedAt || journal.createdAt || new Date().toISOString();
+    const localJournalTime = parseSafeTimestamp(localJournalUpdatedAt);
 
     if (!existingMetaFile || localJournalTime > remoteMetaTime) {
       await writeDriveJsonFile(
@@ -720,10 +935,12 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
           name: journal.name,
           description: journal.description,
           createdAt: journal.createdAt,
-          updatedAt: journal.updatedAt || new Date().toISOString(),
+          updatedAt: localJournalUpdatedAt,
           coverImage: journal.coverImage,
+          color: journal.color,
         },
-        existingMetaFile?.id
+        existingMetaFile?.id,
+        { recordUpdatedAt: localJournalUpdatedAt }
       );
       pushedJournals++;
     }
@@ -737,19 +954,22 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
       const canonicalFileName = getDriveSpiritFileName(spirit.id);
       const existingSpiritFile = folderFiles.find((f) => f.name === canonicalFileName);
 
-      const localSpiritTime = parseSafeTimestamp(spirit.updatedAt || spirit.dateTasted);
-      const remoteFileTime = parseSafeTimestamp(existingSpiritFile?.modifiedTime);
+      const localSpiritUpdatedAt = spirit.updatedAt || spirit.dateTasted || new Date().toISOString();
+      const localSpiritTime = parseSafeTimestamp(localSpiritUpdatedAt);
+      const remoteRecordTime =
+        parseSafeTimestamp(existingSpiritFile?.appProperties?.recordUpdatedAt) ||
+        parseSafeTimestamp(existingSpiritFile?.modifiedTime);
 
-      // DELTA OPTIMIZATION: Only upload if spirit is new in Drive OR has been edited locally after remote file
-      if (!existingSpiritFile || localSpiritTime > remoteFileTime) {
+      if (!existingSpiritFile || localSpiritTime > remoteRecordTime) {
         await writeDriveJsonFile(
           token,
           journalFolderId,
           canonicalFileName,
           spirit,
-          existingSpiritFile?.id
+          existingSpiritFile?.id,
+          { recordUpdatedAt: localSpiritUpdatedAt }
         );
-        pushedSpirits++;
+        counters.pushedSpirits++;
       }
     }
   }
@@ -777,9 +997,9 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
   }
 
   if (
-    pulledSpirits > 0 ||
+    counters.pulledSpirits > 0 ||
     pulledJournals > 0 ||
-    deletedRemotes > 0 ||
+    counters.deletedRemotes > 0 ||
     deletedLocals > 0 ||
     aromaSyncResult.localChanged
   ) {
@@ -787,19 +1007,31 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
   }
 
   return {
-    pushedSpirits,
-    pulledSpirits,
+    pushedSpirits: counters.pushedSpirits,
+    pulledSpirits: counters.pulledSpirits,
     pushedJournals,
     pulledJournals,
     pushedAromas: aromaSyncResult.pushedItems,
     pulledAromas: aromaSyncResult.pulledItems,
-    deletedRemotes,
-    skippedInvalidFiles,
+    deletedRemotes: counters.deletedRemotes,
+    skippedInvalidFiles: counters.skippedInvalidFiles,
     lastSyncedAt: nowIso,
   };
 }
 
 // ─── 4. Local File Export & Import (.json) ───────────────────────────────────
+
+function triggerJsonDownload(payload: unknown, fileName: string): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 /**
  * Exports all IndexedDB data + Aroma Catalog customizations into a single downloadable JSON backup file
@@ -817,46 +1049,42 @@ export async function downloadLocalBackupFile(): Promise<void> {
     aromaCatalog,
   };
 
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const dateStr = new Date().toISOString().split('T')[0];
-  a.href = url;
-  a.download = `aqua-vitaeum-backup-${dateStr}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerJsonDownload(backup, `aqua-vitaeum-backup-${dateStr}.json`);
 }
 
 /**
- * Imports a local JSON backup file into IndexedDB with schema validation
+ * Imports a local JSON backup file into IndexedDB transactionally with Zod schema validation
  */
-export async function importLocalBackupFile(file: File): Promise<{ importedSpirits: number; importedJournals: number }> {
+export async function importLocalBackupFile(
+  file: File
+): Promise<{ importedSpirits: number; importedJournals: number }> {
   const fileText = await readFileText(file);
   const parsed = JSON.parse(fileText) as Partial<AquaVitaeumFullBackup>;
 
-  if (!parsed.journals || !Array.isArray(parsed.journals) || !parsed.spirits || !Array.isArray(parsed.spirits)) {
+  if (
+    !parsed.journals ||
+    !Array.isArray(parsed.journals) ||
+    !parsed.spirits ||
+    !Array.isArray(parsed.spirits)
+  ) {
     throw new Error('Invalid backup file structure.');
   }
 
-  let importedJournals = 0;
-  let importedSpirits = 0;
-
+  const validJournals: Journal[] = [];
   for (const j of parsed.journals) {
-    if (isValidJournalData(j)) {
-      await db.journals.put(j);
-      importedJournals++;
-    }
+    const validated = parseJournalData(j);
+    if (validated) validJournals.push(validated);
   }
 
+  const validSpirits: Spirit[] = [];
   for (const s of parsed.spirits) {
     const { normalized } = normalizeLegacySpirit(s, { fillMissingTimestamps: true });
-    if (isValidSpiritData(normalized)) {
-      await db.spirits.put(normalized);
-      importedSpirits++;
-    }
+    const validated = parseSpiritData(normalized);
+    if (validated) validSpirits.push(validated);
   }
+
+  const result = await importJournalsAndSpiritsTransactional(validJournals, validSpirits);
 
   if (parsed.aromaCatalog) {
     const sanitizedCatalog = sanitizeAromaCatalogSnapshot(parsed.aromaCatalog);
@@ -869,7 +1097,7 @@ export async function importLocalBackupFile(file: File): Promise<{ importedSpiri
     }
   }
 
-  return { importedJournals, importedSpirits };
+  return result;
 }
 
 /**
@@ -877,15 +1105,7 @@ export async function importLocalBackupFile(file: File): Promise<{ importedSpiri
  */
 export function exportSingleSpiritFile(spirit: Spirit): void {
   const fileName = `${sanitizeFileName(spirit.distillery || 'Spirit')} - ${sanitizeFileName(spirit.name || 'Tasting Note')}.json`;
-  const blob = new Blob([JSON.stringify(spirit, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerJsonDownload(spirit, fileName);
 }
 
 async function readFileText(file: File): Promise<string> {
@@ -901,18 +1121,19 @@ async function readFileText(file: File): Promise<string> {
 }
 
 /**
- * Parses and validates a single Spirit note from a JSON file
+ * Parses and validates a single Spirit note from a JSON file using Zod v4
  */
 export async function parseSingleSpiritFile(file: File): Promise<Spirit> {
   const fileText = await readFileText(file);
   const parsed = JSON.parse(fileText) as unknown;
   const { normalized } = normalizeLegacySpirit(parsed, { fillMissingTimestamps: true });
+  const validated = parseSpiritData(normalized);
 
-  if (!isValidSpiritData(normalized)) {
+  if (!validated) {
     throw new Error('Invalid or corrupt tasting note JSON structure.');
   }
 
-  return normalized;
+  return validated;
 }
 
 /**
@@ -937,15 +1158,7 @@ export async function exportJournalsToFile(journalIds: string[]): Promise<void> 
       ? `Journal - ${sanitizeFileName(journals[0].name)}.json`
       : `aqua-vitaeum-journals-${journals.length}-${new Date().toISOString().split('T')[0]}.json`;
 
-  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerJsonDownload(exportPayload, fileName);
 }
 
 /**
@@ -973,62 +1186,50 @@ export async function exportSpiritsToFile(spiritIds: string[], journalName?: str
   const prefix = journalName ? `Notes - ${sanitizeFileName(journalName)}` : 'aqua-vitaeum-notes';
   const fileName = `${prefix}-${spirits.length}-${new Date().toISOString().split('T')[0]}.json`;
 
-  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerJsonDownload(exportPayload, fileName);
 }
 
 /**
- * Imports a journal export file (or single journal JSON) into IndexedDB
+ * Imports a journal export file (or single journal JSON) into IndexedDB transactionally
  */
-export async function importJournalFile(file: File): Promise<{ journalCount: number; spiritCount: number }> {
+export async function importJournalFile(
+  file: File
+): Promise<{ journalCount: number; spiritCount: number }> {
   const fileText = await readFileText(file);
   const parsed = JSON.parse(fileText) as Record<string, unknown>;
 
-  let journalCount = 0;
-  let spiritCount = 0;
-
   // Case 1: Standard export payload with journals and spirits arrays
   if (Array.isArray(parsed.journals) && Array.isArray(parsed.spirits)) {
-    for (const j of parsed.journals) {
-      if (isValidJournalData(j)) {
-        await db.journals.put(j);
-        journalCount++;
-      }
-    }
-    for (const s of parsed.spirits) {
-      const { normalized } = normalizeLegacySpirit(s, { fillMissingTimestamps: true });
-      if (isValidSpiritData(normalized)) {
-        await db.spirits.put(normalized);
-        spiritCount++;
-      }
-    }
-    return { journalCount, spiritCount };
+    const validJournals = parsed.journals
+      .map(parseJournalData)
+      .filter((j): j is Journal => j !== null);
+    const validSpirits = parsed.spirits
+      .map((s) => parseSpiritData(normalizeLegacySpirit(s, { fillMissingTimestamps: true }).normalized))
+      .filter((s): s is Spirit => s !== null);
+
+    const { importedJournals, importedSpirits } = await importJournalsAndSpiritsTransactional(
+      validJournals,
+      validSpirits
+    );
+    return { journalCount: importedJournals, spiritCount: importedSpirits };
   }
 
   // Case 2: Direct single journal object
   if (isValidJournalData(parsed)) {
-    await db.journals.put(parsed);
-    journalCount++;
-    return { journalCount, spiritCount: 0 };
+    const validated = parseJournalData(parsed);
+    if (validated) {
+      await importJournalsAndSpiritsTransactional([validated], []);
+      return { journalCount: 1, spiritCount: 0 };
+    }
   }
 
   // Case 3: Direct spirits export payload (spirits array)
   if (Array.isArray(parsed.spirits)) {
-    for (const s of parsed.spirits) {
-      const { normalized } = normalizeLegacySpirit(s, { fillMissingTimestamps: true });
-      if (isValidSpiritData(normalized)) {
-        await db.spirits.put(normalized);
-        spiritCount++;
-      }
-    }
-    return { journalCount: 0, spiritCount };
+    const validSpirits = parsed.spirits
+      .map((s) => parseSpiritData(normalizeLegacySpirit(s, { fillMissingTimestamps: true }).normalized))
+      .filter((s): s is Spirit => s !== null);
+    const { importedSpirits } = await importJournalsAndSpiritsTransactional([], validSpirits);
+    return { journalCount: 0, spiritCount: importedSpirits };
   }
 
   throw new Error('Invalid or corrupt journal JSON file.');
@@ -1036,7 +1237,7 @@ export async function importJournalFile(file: File): Promise<{ journalCount: num
 
 /**
  * Imports single or multiple spirit notes from a JSON file directly into a specific journal,
- * generating fresh UUIDs and updating timestamps so the notes exist as independent records.
+ * generating fresh UUIDs and updating timestamps transactionally.
  */
 export async function importSpiritsIntoJournal(
   file: File,
@@ -1047,28 +1248,24 @@ export async function importSpiritsIntoJournal(
 
   const spiritsToImport: Spirit[] = [];
 
-  // Case 1: Standard export payload with spirits array
   if (Array.isArray(parsed.spirits)) {
     for (const s of parsed.spirits) {
       const { normalized } = normalizeLegacySpirit(s, { fallbackJournalId: targetJournalId });
-      if (isValidSpiritData(normalized)) {
-        spiritsToImport.push(normalized);
-      }
+      const validated = parseSpiritData(normalized);
+      if (validated) spiritsToImport.push(validated);
     }
   } else {
     const { normalized: normalizedSingle } = normalizeLegacySpirit(parsed, {
       fallbackJournalId: targetJournalId,
     });
-    if (isValidSpiritData(normalizedSingle)) {
-      // Case 2: Direct single Spirit note JSON
-      spiritsToImport.push(normalizedSingle);
+    const validatedSingle = parseSpiritData(normalizedSingle);
+    if (validatedSingle) {
+      spiritsToImport.push(validatedSingle);
     } else if (Array.isArray(parsed)) {
-      // Case 3: Raw array of spirits
       for (const s of parsed) {
         const { normalized } = normalizeLegacySpirit(s, { fallbackJournalId: targetJournalId });
-        if (isValidSpiritData(normalized)) {
-          spiritsToImport.push(normalized);
-        }
+        const validated = parseSpiritData(normalized);
+        if (validated) spiritsToImport.push(validated);
       }
     } else {
       throw new Error('Invalid or corrupt tasting note JSON file.');
@@ -1079,23 +1276,20 @@ export async function importSpiritsIntoJournal(
     throw new Error('No valid tasting notes found in this file.');
   }
 
-  let importedCount = 0;
   const nowIso = new Date().toISOString();
+  const freshSpirits: Spirit[] = spiritsToImport.map((s) => ({
+    ...s,
+    id: generateUuid(),
+    journalId: targetJournalId,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  }));
 
-  for (const s of spiritsToImport) {
-    const freshSpirit: Spirit = {
-      ...s,
-      id: generateUuid(),
-      journalId: targetJournalId,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    await db.spirits.put(freshSpirit);
-    removeTombstone(freshSpirit.id);
-    importedCount++;
-  }
+  const { importedSpirits } = await importJournalsAndSpiritsTransactional([], freshSpirits, {
+    clearTombstones: true,
+  });
 
-  return { importedCount };
+  return { importedCount: importedSpirits };
 }
 
 /**
@@ -1103,17 +1297,41 @@ export async function importSpiritsIntoJournal(
  * app-styled localized message in German (DE) or English (EN).
  */
 export function formatSyncOrImportError(err: unknown, language: 'DE' | 'EN' = 'DE'): string {
+  // Typed DriveApiError handling first (no fragile regex needed)
+  if (err instanceof DriveApiError) {
+    switch (err.kind) {
+      case 'auth':
+        return language === 'DE'
+          ? 'Google-Drive-Sitzung abgelaufen. Bitte verbinde dein Konto erneut.'
+          : 'Google Drive session expired. Please reconnect your account.';
+      case 'forbidden':
+      case 'rate_limit':
+        return language === 'DE'
+          ? 'Google-Drive-Zugriff vorübergehend eingeschränkt oder Berechtigung fehlt.'
+          : 'Google Drive access temporarily restricted or missing permission.';
+      case 'server':
+        return language === 'DE'
+          ? 'Google Drive ist momentan vorübergehend nicht erreichbar. Bitte versuche es gleich erneut.'
+          : 'Google Drive is temporarily unavailable. Please try again shortly.';
+      case 'timeout':
+      case 'network':
+        return language === 'DE'
+          ? 'Keine Internetverbindung zu Google Drive möglich.'
+          : 'Could not connect to Google Drive. Please check your internet connection.';
+      default:
+        break;
+    }
+  }
+
   const raw = err instanceof Error ? err.message : String(err || '');
   const msg = raw.trim();
 
-  // 1. JSON Syntax / Parse Error (corrupt or non-JSON file selected)
   if (err instanceof SyntaxError || /unexpected token|json at position|is not valid json/i.test(msg)) {
     return language === 'DE'
       ? 'Die ausgewählte Datei ist keine gültige JSON-Datei oder ist beschädigt.'
       : 'The selected file is not a valid JSON file or is corrupted.';
   }
 
-  // 2. Specific Import Schema Errors
   if (/invalid backup file structure/i.test(msg)) {
     return language === 'DE'
       ? 'Ungültiges Backup-Format. Bitte wähle eine gültige Aqua-Vitaeum-Backup-Datei (.json) aus.'
@@ -1135,7 +1353,6 @@ export function formatSyncOrImportError(err: unknown, language: 'DE' | 'EN' = 'D
       : 'No valid tasting notes were found in this file.';
   }
 
-  // 3. Google OAuth & GIS Errors
   if (/popup_closed_by_user/i.test(msg)) {
     return language === 'DE'
       ? 'Anmeldung abgebrochen (Google-Fenster wurde geschlossen).'
@@ -1151,7 +1368,7 @@ export function formatSyncOrImportError(err: unknown, language: 'DE' | 'EN' = 'D
       ? 'Das Google-Anmeldefenster wurde vom Browser blockiert. Bitte erlaube Popups für diese Seite.'
       : 'The Google sign-in popup was blocked by your browser. Please allow popups for this site.';
   }
-  if (/client-id ist nicht hinterlegt/i.test(msg)) {
+  if (/client-id ist nicht hinterlegt|client_id_missing/i.test(msg)) {
     return language === 'DE'
       ? 'Google Drive Client-ID ist nicht konfiguriert.'
       : 'Google Drive Client ID is not configured.';
@@ -1162,7 +1379,6 @@ export function formatSyncOrImportError(err: unknown, language: 'DE' | 'EN' = 'D
       : 'Google Identity Services could not be loaded. Please check your internet connection or ad blocker.';
   }
 
-  // 4. Google Drive REST API Status Errors
   if (/\(401\)|unauthorized|invalid credentials/i.test(msg)) {
     return language === 'DE'
       ? 'Google-Drive-Sitzung abgelaufen. Bitte verbinde dein Konto erneut.'
