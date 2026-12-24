@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, Clock, Layers, Star, ArrowDownAZ, ArrowUpZA } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { JournalSortOption } from '@/components/features/journals/JournalsOverview';
+import { JournalSortOption } from '@/types/spirit.types';
 import { useLanguage } from '@/context/LanguageContext';
 
 export interface SortDropdownProps {

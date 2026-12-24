@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Search, Star, BookOpen, X } from 'lucide-react';
 import { db } from '@/lib/db';
 import { SpiritType } from '@/types/spirit.types';

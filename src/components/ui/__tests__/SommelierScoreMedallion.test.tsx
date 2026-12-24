@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SommelierScoreMedallion, SCORE_TIERS_CONFIG } from '../SommelierScoreMedallion';
@@ -11,8 +10,8 @@ describe('SommelierScoreMedallion', () => {
         <SommelierScoreMedallion score={undefined} />
       </LanguageProvider>
     );
-    expect(screen.getByText('1')).toBeDefined();
-    expect(screen.getByText(/FLAWED|MANGELHAFT/i)).toBeDefined();
+    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText(/FLAWED|MANGELHAFT/i)).toBeInTheDocument();
   });
 
   it('renders masterpiece medallion for score 95', () => {
@@ -22,8 +21,8 @@ describe('SommelierScoreMedallion', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('95')).toBeDefined();
-    expect(screen.getByText(/MASTERPIECE|MEISTERWERK/i)).toBeDefined();
+    expect(screen.getByText('95')).toBeInTheDocument();
+    expect(screen.getByText(/MASTERPIECE|MEISTERWERK/i)).toBeInTheDocument();
   });
 
   it('renders correct tiers for different score brackets', () => {
@@ -43,8 +42,8 @@ describe('SommelierScoreMedallion', () => {
           <SommelierScoreMedallion score={score} />
         </LanguageProvider>
       );
-      expect(screen.getByText(String(score))).toBeDefined();
-      expect(screen.getByText(badge)).toBeDefined();
+      expect(screen.getByText(String(score))).toBeInTheDocument();
+      expect(screen.getByText(badge)).toBeInTheDocument();
       unmount();
     });
   });

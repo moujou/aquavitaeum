@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { BookOpen, Book } from 'lucide-react';
 import { JournalShelfLayout } from '@/hooks/useLayoutPreference';
 import { useLanguage } from '@/context/LanguageContext';

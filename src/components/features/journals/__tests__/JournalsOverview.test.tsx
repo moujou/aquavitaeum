@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { JournalsOverview } from '../JournalsOverview';
@@ -64,12 +63,12 @@ describe('JournalsOverview Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Scotch Vault')).toBeDefined();
-    expect(screen.getByText('Bourbon & Rye')).toBeDefined();
-    expect(screen.getByText('5')).toBeDefined();
-    expect(screen.getByText('2')).toBeDefined();
-    expect(screen.getByText('Lagavulin Distillers Edition')).toBeDefined();
-    expect(screen.getByText('Lagavulin 16')).toBeDefined();
+    expect(screen.getByText('Scotch Vault')).toBeInTheDocument();
+    expect(screen.getByText('Bourbon & Rye')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('Lagavulin Distillers Edition')).toBeInTheDocument();
+    expect(screen.getByText('Lagavulin 16')).toBeInTheDocument();
     expect(screen.getAllByText('Ardbeg 10').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Laphroaig 10 CS').length).toBeGreaterThan(0);
   });
@@ -100,7 +99,7 @@ describe('JournalsOverview Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Noch keine Notizen erfasst|No tasting notes yet/i)).toBeDefined();
+    expect(screen.getByText(/Noch keine Notizen erfasst|No tasting notes yet/i)).toBeInTheDocument();
   });
 
   it('selects journal on card click', () => {
@@ -164,8 +163,8 @@ describe('JournalsOverview Component', () => {
     );
 
     // Both book spine titles should be rendered
-    expect(screen.getByText('Scotch Vault')).toBeDefined();
-    expect(screen.getByText('Bourbon & Rye')).toBeDefined();
+    expect(screen.getByText('Scotch Vault')).toBeInTheDocument();
+    expect(screen.getByText('Bourbon & Rye')).toBeInTheDocument();
 
     // Clicking a book spine triggers selection
     fireEvent.click(screen.getByText('Scotch Vault'));
@@ -225,7 +224,7 @@ describe('JournalsOverview Component', () => {
     );
 
     // Initial state shows default sorted first item
-    expect(screen.getByText('Scotch Vault')).toBeDefined();
+    expect(screen.getByText('Scotch Vault')).toBeInTheDocument();
 
     // Open sort dropdown
     const sortBtn = screen.getByTitle(/Sort|Sortieren/i);
@@ -238,8 +237,8 @@ describe('JournalsOverview Component', () => {
     fireEvent.click(azOption);
 
     // Books should still be rendered correctly
-    expect(screen.getByText('Bourbon & Rye')).toBeDefined();
-    expect(screen.getByText('Scotch Vault')).toBeDefined();
+    expect(screen.getByText('Bourbon & Rye')).toBeInTheDocument();
+    expect(screen.getByText('Scotch Vault')).toBeInTheDocument();
   });
 });
 

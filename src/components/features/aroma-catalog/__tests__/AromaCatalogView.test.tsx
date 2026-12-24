@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { AromaCatalogView, purgeDeletedAromasFromSpirit } from '../AromaCatalogView';
@@ -70,7 +69,7 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Beeswax|Bienenwachs/i)).toBeDefined();
+    expect(screen.getByText(/Beeswax|Bienenwachs/i)).toBeInTheDocument();
     // Non-matching category headings (e.g., Peat & Smoke) and empty sibling subcategory folders (e.g., Savory / Herzhaft) are hidden
     expect(screen.queryByRole('heading', { name: /Peat & Smoke|Torf & Rauch/i })).toBeNull();
     expect(screen.queryByText(/^Savory$|^Herzhaft$/i)).toBeNull();
@@ -99,7 +98,7 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Wild Cherry Reserve')).toBeDefined();
+    expect(screen.getByText('Wild Cherry Reserve')).toBeInTheDocument();
     expect(screen.queryByText(/^Custom$|^Eigenes Aroma$/i)).toBeNull();
 
     // In normal mode, NO permanent delete button is exposed on the row
@@ -121,7 +120,7 @@ describe('AromaCatalogView Component', () => {
     vi.useRealTimers();
 
     // Select Mode is active and 1 aroma is selected (search bar is replaced by selection count badge)
-    expect(screen.getByText(/1 selected|1 ausgewählt/i)).toBeDefined();
+    expect(screen.getByText(/1 selected|1 ausgewählt/i)).toBeInTheDocument();
 
     // Open Actions menu in Select Mode and click Delete (1) -> opens ConfirmDialog (does NOT delete immediately)
     const actionsBtn = screen.getByRole('button', { name: /Actions|Aktionen/i });
@@ -130,16 +129,16 @@ describe('AromaCatalogView Component', () => {
     fireEvent.click(deleteMenuOption);
 
     // ConfirmDialog is open and aroma still exists until confirmed
-    expect(screen.getByText(/Delete Aroma\?|Aroma löschen\?/i)).toBeDefined();
+    expect(screen.getByText(/Delete Aroma\?|Aroma löschen\?/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Wild Cherry Reserve/i).length).toBeGreaterThan(0);
 
     // Confirm deletion inside ConfirmDialog
     const confirmBtn = screen.getByRole('button', { name: /^Delete$|^Löschen$/i });
-    await act(async () => {
-      fireEvent.click(confirmBtn);
-    });
+    fireEvent.click(confirmBtn);
 
-    expect(screen.queryByText('Wild Cherry Reserve')).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByText('Wild Cherry Reserve')).not.toBeInTheDocument();
+    });
   });
 
   it('allows multi-selecting and deleting standard and custom aromas via PageActionsDropdown + ConfirmDialog', async () => {
@@ -162,7 +161,7 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Islay Peat Smoke|Islay Torfrauch/i)).toBeDefined();
+    expect(screen.getByText(/Islay Peat Smoke|Islay Torfrauch/i)).toBeInTheDocument();
 
     // Enter Select Mode via Top Actions Dropdown
     const actionsBtn = screen.getByRole('button', { name: /Actions|Aktionen/i });
@@ -172,18 +171,18 @@ describe('AromaCatalogView Component', () => {
 
     // Click row to select it
     fireEvent.click(screen.getByText(/Islay Peat Smoke|Islay Torfrauch/i));
-    expect(screen.getByText(/1 selected|1 ausgewählt/i)).toBeDefined();
+    expect(screen.getByText(/1 selected|1 ausgewählt/i)).toBeInTheDocument();
 
     // Open Actions menu and click Delete (1) -> ConfirmDialog
     fireEvent.click(screen.getByRole('button', { name: /Actions|Aktionen/i }));
     fireEvent.click(screen.getByText(/Delete \(1\)|Löschen \(1\)/i));
 
     const confirmBtn = screen.getByRole('button', { name: /^Delete$|^Löschen$/i });
-    await act(async () => {
-      fireEvent.click(confirmBtn);
-    });
+    fireEvent.click(confirmBtn);
 
-    expect(screen.queryByText(/^Islay Peat Smoke$|^Islay Torfrauch$/i)).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByText(/^Islay Peat Smoke$|^Islay Torfrauch$/i)).not.toBeInTheDocument();
+    });
   });
 
   it('warns when deleting an aroma used in tasting notes and cascades cleanup of tags, intensities, and finish curves', async () => {
@@ -227,50 +226,50 @@ describe('AromaCatalogView Component', () => {
     const toArraySpy = vi.spyOn(db.spirits, 'toArray').mockResolvedValue([spirit]);
     const putSpy = vi.spyOn(db.spirits, 'put').mockResolvedValue('spirit-cherry-test');
 
-    render(
-      <LanguageProvider>
-        <AromaCatalogView
-          journals={[]}
-          searchQuery="Black Cherry Cask"
-          isCreateOpen={false}
-          onOpenCreate={vi.fn()}
-          onCloseCreate={vi.fn()}
-        />
-      </LanguageProvider>
-    );
+    try {
+      render(
+        <LanguageProvider>
+          <AromaCatalogView
+            journals={[]}
+            searchQuery="Black Cherry Cask"
+            isCreateOpen={false}
+            onOpenCreate={vi.fn()}
+            onCloseCreate={vi.fn()}
+          />
+        </LanguageProvider>
+      );
 
-    await waitFor(() => {
-      expect(screen.getByText('Black Cherry Cask')).toBeDefined();
-    });
+      expect(await screen.findByText('Black Cherry Cask')).toBeInTheDocument();
 
-    // Usage badge 1× is shown
-    expect(screen.getByText('1×')).toBeDefined();
+      // Usage badge 1× loads asynchronously from db.spirits.toArray()
+      expect(await screen.findByText('1×')).toBeInTheDocument();
 
-    // Enter Select Mode and select Black Cherry Cask
-    const actionsBtn = screen.getByRole('button', { name: /Actions|Aktionen/i });
-    fireEvent.click(actionsBtn);
-    fireEvent.click(screen.getByText(/Select Aromas|Aromen auswählen/i));
-    fireEvent.click(screen.getByText('Black Cherry Cask'));
+      // Enter Select Mode and select Black Cherry Cask
+      const actionsBtn = screen.getByRole('button', { name: /Actions|Aktionen/i });
+      fireEvent.click(actionsBtn);
+      fireEvent.click(screen.getByText(/Select Aromas|Aromen auswählen/i));
+      fireEvent.click(screen.getByText('Black Cherry Cask'));
 
-    // Open Delete via Actions menu and verify ConfirmDialog warning about 1 tasting note
-    fireEvent.click(screen.getByRole('button', { name: /Actions|Aktionen/i }));
-    fireEvent.click(screen.getByText(/Delete \(1\)|Löschen \(1\)/i));
-    expect(screen.getAllByText(/1 tasting note|1 Tasting-Notiz/i).length).toBeGreaterThan(0);
+      // Open Delete via Actions menu and verify ConfirmDialog warning about 1 tasting note
+      fireEvent.click(screen.getByRole('button', { name: /Actions|Aktionen/i }));
+      fireEvent.click(screen.getByText(/Delete \(1\)|Löschen \(1\)/i));
+      expect(screen.getAllByText(/1 tasting note|1 Tasting-Notiz/i).length).toBeGreaterThan(0);
 
-    // Confirm deletion and verify db.spirits.put was called with cleaned spirit
-    const confirmBtn = screen.getByRole('button', { name: /^Delete$|^Löschen$/i });
-    await act(async () => {
-      fireEvent.click(confirmBtn);
-    });
+      // Confirm deletion and verify db.spirits.put was called with cleaned spirit
+      const confirmBtn = screen.getByRole('button', { name: /^Delete$|^Löschen$/i });
+      await act(async () => {
+        fireEvent.click(confirmBtn);
+      });
 
-    expect(putSpy).toHaveBeenCalledTimes(1);
-    const savedSpirit = putSpy.mock.calls[0][0];
-    expect(savedSpirit.noseFlavorTags).toEqual(['Vanilla']);
-    expect(savedSpirit.tasteFlavorTags).toEqual(['Dark Chocolate']);
-    expect(savedSpirit.noseTagIntensities).toEqual({ Vanilla: 6 });
-
-    toArraySpy.mockRestore();
-    putSpy.mockRestore();
+      expect(putSpy).toHaveBeenCalledTimes(1);
+      const savedSpirit = putSpy.mock.calls[0][0];
+      expect(savedSpirit.noseFlavorTags).toEqual(['Vanilla']);
+      expect(savedSpirit.tasteFlavorTags).toEqual(['Dark Chocolate']);
+      expect(savedSpirit.noseTagIntensities).toEqual({ Vanilla: 6 });
+    } finally {
+      toArraySpy.mockRestore();
+      putSpy.mockRestore();
+    }
   });
 
   it('displays optional description under the aroma name in the catalog when provided', () => {
@@ -293,8 +292,8 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Coastal Peat')).toBeDefined();
-    expect(screen.getByText('Medicinal seaweed and sweet iodine')).toBeDefined();
+    expect(screen.getByText('Coastal Peat')).toBeInTheDocument();
+    expect(screen.getByText('Medicinal seaweed and sweet iodine')).toBeInTheDocument();
   });
 
   it('sanitizes and rejects malformed or injected localStorage entries in getStoredCustomFlavors and getStandardFlavorOverrides', () => {
@@ -357,7 +356,7 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Zitrusfrüchte')).toBeDefined();
+    expect(screen.getByText('Zitrusfrüchte')).toBeInTheDocument();
     expect(screen.getAllByText(/General|Allgemein/i).length).toBeGreaterThan(0);
 
     // Deleting the subcategory preserves the aroma and moves it back to general
@@ -516,7 +515,7 @@ describe('AromaCatalogView Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Pure Malt Essence')).toBeDefined();
+    expect(screen.getByText('Pure Malt Essence')).toBeInTheDocument();
     const editBtn = screen.getByTitle(/Edit Custom Flavor|Eigenes Aroma bearbeiten/i);
     fireEvent.click(editBtn);
 

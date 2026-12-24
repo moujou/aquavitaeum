@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTastingCardForm } from '../useTastingCardForm';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 
 describe('useTastingCardForm Hook', () => {

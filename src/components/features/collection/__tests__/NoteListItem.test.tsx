@@ -1,7 +1,6 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { NoteListItem } from '../NoteListItem';
 
@@ -21,18 +20,18 @@ describe('NoteListItem Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Laphroaig')).toBeDefined();
-    expect(screen.getByText('10 Year Old Original Cask Strength')).toBeDefined();
-    expect(screen.getByText('Islay')).toBeDefined();
-    expect(screen.getByText('10 Years')).toBeDefined();
-    expect(screen.getByText('40% vol')).toBeDefined();
+    expect(screen.getByText('Laphroaig')).toBeInTheDocument();
+    expect(screen.getByText('10 Year Old Original Cask Strength')).toBeInTheDocument();
+    expect(screen.getByText('Islay')).toBeInTheDocument();
+    expect(screen.getByText('10 Years')).toBeInTheDocument();
+    expect(screen.getByText('40% vol')).toBeInTheDocument();
 
     // Verify Medallion Score and Star Rating
     expect(screen.getAllByText('92').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByLabelText(/92 \/ 100/i).length).toBeGreaterThanOrEqual(1);
 
     // Verify Tasting Quote Snippet
-    expect(screen.getByText(/Ex-Bourbon & Quarter Cask Finish/)).toBeDefined();
+    expect(screen.getByText(/Ex-Bourbon & Quarter Cask Finish/)).toBeInTheDocument();
 
     // Verify click
     const button = screen.getByRole('button');
@@ -77,8 +76,8 @@ describe('NoteListItem Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Caol Ila')).toBeDefined();
-    expect(screen.getByText('Signatory Vintage')).toBeDefined();
-    expect(screen.getByText('Islay')).toBeDefined();
+    expect(screen.getByText('Caol Ila')).toBeInTheDocument();
+    expect(screen.getByText('Signatory Vintage')).toBeInTheDocument();
+    expect(screen.getByText('Islay')).toBeInTheDocument();
   });
 });

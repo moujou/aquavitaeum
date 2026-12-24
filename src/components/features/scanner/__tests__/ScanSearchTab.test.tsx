@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ScanSearchTab } from '../subcomponents/ScanSearchTab';
@@ -17,8 +16,8 @@ describe('ScanSearchTab', () => {
       />
     );
 
-    expect(screen.getByText('Name der Brennerei & Abfüllung')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Suchen' })).toBeDefined();
+    expect(screen.getByText('Name der Brennerei & Abfüllung')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
 
     // Click an example suggestion
     const ardbegChip = screen.getByRole('button', { name: 'Ardbeg Uigeadail' });

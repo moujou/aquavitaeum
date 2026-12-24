@@ -31,7 +31,9 @@ interface JournalsOverviewProps {
   onSelectModeChange?: (active: boolean) => void;
 }
 
-export type JournalSortOption = 'last_updated' | 'bottle_count' | 'rating' | 'name_asc' | 'name_desc';
+import { JournalSortOption } from '@/types/spirit.types';
+
+export type { JournalSortOption };
 
 export function JournalsOverview({
   journals,

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
 import { useLanguage } from '@/context/LanguageContext';

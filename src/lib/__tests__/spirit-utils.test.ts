@@ -12,7 +12,7 @@ import {
   formatCombinedScanNotes,
   buildInitialFinishCurves,
 } from '../spirit-utils';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 
 describe('Spirit Utilities', () => {
   describe('generateUuid', () => {

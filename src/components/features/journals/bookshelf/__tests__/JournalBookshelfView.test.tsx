@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JournalBookshelfView, getSpinePalette } from '../JournalBookshelfView';
@@ -48,9 +47,9 @@ describe('JournalBookshelfView', () => {
     );
 
     // Should render 9 books
-    expect(screen.getByText('Extremely Long Book Title That Will Wrap Into Multiple Lines')).toBeDefined();
-    expect(screen.getByText('Whisky Journal Vol. 2')).toBeDefined();
-    expect(screen.getByText('Whisky Journal Vol. 9')).toBeDefined();
+    expect(screen.getByText('Extremely Long Book Title That Will Wrap Into Multiple Lines')).toBeInTheDocument();
+    expect(screen.getByText('Whisky Journal Vol. 2')).toBeInTheDocument();
+    expect(screen.getByText('Whisky Journal Vol. 9')).toBeInTheDocument();
 
     // Responsive grid with max 3 on desktop
     const gridEl = container.querySelector('.grid');

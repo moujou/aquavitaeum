@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { SPIRIT_BAR_ROLES } from '@/types/spirit.types';
 import { Language, TranslationKey, translateBarRole } from '@/lib/i18n/translations';
 import { cn } from '@/lib/utils';

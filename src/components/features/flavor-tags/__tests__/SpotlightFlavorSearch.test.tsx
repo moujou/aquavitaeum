@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SpotlightFlavorSearch } from '../SpotlightFlavorSearch';
@@ -16,7 +15,7 @@ describe('SpotlightFlavorSearch', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByPlaceholderText(/Quick-add aroma|Aroma schnell hinzufügen/i)).toBeDefined();
+    expect(screen.getByPlaceholderText(/Quick-add aroma|Aroma schnell hinzufügen/i)).toBeInTheDocument();
   });
 
   it('filters descriptors on input change and selects tag on click', () => {
@@ -34,7 +33,7 @@ describe('SpotlightFlavorSearch', () => {
     const input = screen.getByPlaceholderText(/Quick-add aroma|Aroma schnell hinzufügen/i);
     fireEvent.change(input, { target: { value: 'Vanilla' } });
 
-    expect(screen.getByText(/Vanilla|Vanille/i)).toBeDefined();
+    expect(screen.getByText(/Vanilla|Vanille/i)).toBeInTheDocument();
 
     const tagItem = screen.getByText(/Vanilla|Vanille/i);
     fireEvent.click(tagItem);

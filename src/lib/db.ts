@@ -62,8 +62,8 @@ export class AquaVitaeumDatabase extends Dexie {
   spirits!: Table<Spirit>;
   journals!: Table<Journal>;
 
-  constructor() {
-    super('AquaVitaeumDB');
+  constructor(name = 'AquaVitaeumDB') {
+    super(name);
     this.version(1).stores({
       spirits: 'id, spiritType, distillery, name, rating100' // primary key and indexes
     });

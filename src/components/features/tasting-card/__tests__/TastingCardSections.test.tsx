@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { TastingHeaderSection } from '../sections/TastingHeaderSection';
 import { TastingMetadataSection } from '../sections/TastingMetadataSection';
@@ -29,9 +29,9 @@ describe('Modular OO Tasting Card Sections', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText('Single Malt Scotch')).toBeDefined();
-      expect(screen.getByText('Laphroaig 10')).toBeDefined();
-      expect(screen.getByText('Islay, Scotland')).toBeDefined();
+      expect(screen.getByText('Single Malt Scotch')).toBeInTheDocument();
+      expect(screen.getByText('Laphroaig 10')).toBeInTheDocument();
+      expect(screen.getByText('Islay, Scotland')).toBeInTheDocument();
 
       // Check gear menu button
       const gearBtn = screen.getByRole('button', { name: /note actions|notiz-aktionen|card actions|karten-aktionen|cardactionstitle/i });
@@ -111,7 +111,7 @@ describe('Modular OO Tasting Card Sections', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText('noseTasteRadar')).toBeDefined();
+      expect(screen.getByText('noseTasteRadar')).toBeInTheDocument();
     });
   });
 
@@ -130,7 +130,7 @@ describe('Modular OO Tasting Card Sections', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText('finishNotes')).toBeDefined();
+      expect(screen.getByText('finishNotes')).toBeInTheDocument();
       const finishTextarea = screen.getByDisplayValue('Ex-Bourbon & Quarter Cask Finish');
       expect(finishTextarea).toBeDefined();
 
@@ -156,8 +156,8 @@ describe('Modular OO Tasting Card Sections', () => {
       );
 
       expect(screen.getAllByText('92').length).toBeGreaterThan(0);
-      expect(screen.getByText(/Daily Sipper|Tages-Dram/i)).toBeDefined();
-      expect(screen.getByText(/Showcase|Vitrine/i)).toBeDefined();
+      expect(screen.getByText(/Daily Sipper|Tages-Dram/i)).toBeInTheDocument();
+      expect(screen.getByText(/Showcase|Vitrine/i)).toBeInTheDocument();
 
       // Test toggling a bar verdict chip
       const dailySipperBtn = screen.getByRole('button', { name: /Daily Sipper/i });
@@ -213,7 +213,7 @@ describe('Modular OO Tasting Card Sections', () => {
       const deleteMenuItem = screen.getByRole('button', { name: /delete|löschen/i });
       fireEvent.click(deleteMenuItem);
 
-      expect(screen.getByRole('button', { name: /^Delete$|^Löschen$/i })).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Delete$|^Löschen$/i })).toBeInTheDocument();
     });
 
     it('shows subtle corner auto-save indicator on edit and triggers a single "Note saved" toast on unmount', () => {

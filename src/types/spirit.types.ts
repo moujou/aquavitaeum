@@ -326,6 +326,8 @@ export interface Spirit {
 
 export type NoteSortOption = 'date_desc' | 'rating_desc' | 'rating_asc' | 'name_asc' | 'name_desc' | 'abv_desc';
 
+export type JournalSortOption = 'last_updated' | 'bottle_count' | 'rating' | 'name_asc' | 'name_desc';
+
 export interface NoteFilterState {
   minRating: number;
   minAge?: number;

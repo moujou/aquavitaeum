@@ -8,7 +8,7 @@ import {
 } from '@/data/spirit-flavor-taxonomy';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateRadarDimension } from '@/lib/i18n/translations';
-import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
+import { isTagSelected } from '@/lib/flavor-matching';
 import { cn } from '@/lib/utils';
 
 interface SpotlightFlavorSearchProps {

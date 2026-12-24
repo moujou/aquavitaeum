@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { BarVerdictRoleSelector, getRoleEmoji } from '../BarVerdictRoleSelector';
@@ -26,8 +25,8 @@ describe('BarVerdictRoleSelector', () => {
       />
     );
 
-    expect(screen.getByText(/Einsteiger/)).toBeDefined();
-    expect(screen.getByText(/Kenner-Wahl/)).toBeDefined();
+    expect(screen.getByText(/Einsteiger/)).toBeInTheDocument();
+    expect(screen.getByText(/Kenner-Wahl/)).toBeInTheDocument();
 
     const connoisseurBtn = screen.getByRole('button', { name: /Kenner-Wahl/ });
     fireEvent.click(connoisseurBtn);
@@ -41,7 +40,7 @@ describe('BarVerdictRoleSelector', () => {
       />
     );
 
-    expect(screen.getByText(/Beginner/)).toBeDefined();
-    expect(screen.getByText(/Connoisseur/)).toBeDefined();
+    expect(screen.getByText(/Beginner/)).toBeInTheDocument();
+    expect(screen.getByText(/Connoisseur/)).toBeInTheDocument();
   });
 });

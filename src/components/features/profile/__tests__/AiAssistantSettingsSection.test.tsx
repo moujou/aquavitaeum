@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AiAssistantSettingsSection } from '../AiAssistantSettingsSection';
@@ -21,9 +20,9 @@ describe('AiAssistantSettingsSection', () => {
 
   it('renders API key input when no key is stored', () => {
     renderSection();
-    expect(screen.getByText(/Cask & Spirit Assistent|Cask & Spirit Assistant/)).toBeDefined();
-    expect(screen.getByPlaceholderText('AIzaSy...')).toBeDefined();
-    expect(screen.getByText(/Speichern|Save/i)).toBeDefined();
+    expect(screen.getByText(/Cask & Spirit Assistent|Cask & Spirit Assistant/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('AIzaSy...')).toBeInTheDocument();
+    expect(screen.getByText(/Speichern|Save/i)).toBeInTheDocument();
   });
 
   it('saves and tests API key on submission', async () => {
@@ -40,7 +39,7 @@ describe('AiAssistantSettingsSection', () => {
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/erfolgreich|successfully/i)).toBeDefined();
+      expect(screen.getByText(/erfolgreich|successfully/i)).toBeInTheDocument();
     });
 
     expect(aiService.getStoredAiApiKey()).toBe('AIzaValidKey12345');
@@ -50,7 +49,7 @@ describe('AiAssistantSettingsSection', () => {
     aiService.setStoredAiApiKey('AIzaValidKey12345');
 
     renderSection();
-    expect(screen.getByText(/•••••••••••••2345/)).toBeDefined();
+    expect(screen.getByText(/•••••••••••••2345/)).toBeInTheDocument();
 
     const removeBtn = screen.getByRole('button', { name: /entfernen|Remove/i });
     fireEvent.click(removeBtn);

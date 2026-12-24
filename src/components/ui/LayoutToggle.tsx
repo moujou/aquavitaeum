@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { AlignJustify, LayoutGrid } from 'lucide-react';
 import { OverviewLayout } from '@/hooks/useLayoutPreference';
 import { useLanguage } from '@/context/LanguageContext';

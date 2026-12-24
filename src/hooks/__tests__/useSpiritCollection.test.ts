@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useSpiritCollection } from '../useSpiritCollection';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { Spirit } from '@/types/spirit.types';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 

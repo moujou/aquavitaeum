@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ScanPhotoTab } from '../subcomponents/ScanPhotoTab';
@@ -9,17 +8,17 @@ describe('ScanPhotoTab', () => {
     const { rerender } = render(
       <ScanPhotoTab language="DE" onFileSelect={vi.fn()} onStartCamera={onStartCamera} />
     );
-    expect(screen.getByText('Kamera')).toBeDefined();
-    expect(screen.getByText('Hochladen')).toBeDefined();
-    expect(screen.getByText(/Hinweis zur Etikett-Erkennung:/)).toBeDefined();
+    expect(screen.getByText('Kamera')).toBeInTheDocument();
+    expect(screen.getByText('Hochladen')).toBeInTheDocument();
+    expect(screen.getByText(/Hinweis zur Etikett-Erkennung:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Kamera'));
     expect(onStartCamera).toHaveBeenCalledTimes(1);
 
     rerender(<ScanPhotoTab language="EN" onFileSelect={vi.fn()} onStartCamera={onStartCamera} />);
-    expect(screen.getByText('Camera')).toBeDefined();
-    expect(screen.getByText('Upload')).toBeDefined();
-    expect(screen.getByText(/Label Recognition Note:/)).toBeDefined();
+    expect(screen.getByText('Camera')).toBeInTheDocument();
+    expect(screen.getByText('Upload')).toBeInTheDocument();
+    expect(screen.getByText(/Label Recognition Note:/)).toBeInTheDocument();
   });
 
   it('triggers camera input click when camera button is clicked', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Currency, SUPPORTED_CURRENCIES } from '@/types/spirit.types';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { LocalizedDatePicker } from '@/components/ui/LocalizedDatePicker';

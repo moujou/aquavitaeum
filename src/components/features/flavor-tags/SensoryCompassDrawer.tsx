@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   SPIRIT_FLAVOR_TAXONOMY,
@@ -11,7 +11,7 @@ import {
 } from '@/data/spirit-flavor-taxonomy';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { useLanguage } from '@/context/LanguageContext';
-import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
+import { isTagSelected } from '@/lib/flavor-matching';
 import { X, Check, Search } from 'lucide-react';
 import { AromaIcon } from '@/components/ui/AromaIcon';
 import { cn } from '@/lib/utils';

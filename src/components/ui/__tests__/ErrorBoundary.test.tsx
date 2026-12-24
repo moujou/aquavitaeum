@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ErrorBoundary } from '../ErrorBoundary';
@@ -18,7 +17,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText('Hello Safe World')).toBeDefined();
+    expect(screen.getByText('Hello Safe World')).toBeInTheDocument();
   });
 
   it('renders fallback UI when a child component throws', () => {
@@ -30,8 +29,8 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText('Something went wrong rendering this tasting card')).toBeDefined();
-    expect(screen.getByText('Try Again')).toBeDefined();
+    expect(screen.getByText('Something went wrong rendering this tasting card')).toBeInTheDocument();
+    expect(screen.getByText('Try Again')).toBeInTheDocument();
 
     consoleSpy.mockRestore();
   });
@@ -45,7 +44,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText('Custom Error Alert')).toBeDefined();
+    expect(screen.getByText('Custom Error Alert')).toBeInTheDocument();
 
     consoleSpy.mockRestore();
   });

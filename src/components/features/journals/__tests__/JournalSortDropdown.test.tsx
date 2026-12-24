@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JournalSortDropdown } from '../JournalSortDropdown';
@@ -12,8 +11,8 @@ describe('JournalSortDropdown Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /Sort|Sortieren/i })).toBeDefined();
-    expect(screen.getByText(/Last Edited|Zuletzt bearbeitet/i)).toBeDefined();
+    expect(screen.getByRole('button', { name: /Sort|Sortieren/i })).toBeInTheDocument();
+    expect(screen.getByText(/Last Edited|Zuletzt bearbeitet/i)).toBeInTheDocument();
   });
 
   it('opens floating menu on trigger click and displays all options', () => {
@@ -27,7 +26,7 @@ describe('JournalSortDropdown Component', () => {
     fireEvent.click(trigger);
 
     // Listbox should be visible
-    expect(screen.getByRole('listbox')).toBeDefined();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
     const options = screen.getAllByRole('option');
     expect(options.length).toBe(5);
   });
@@ -61,7 +60,7 @@ describe('JournalSortDropdown Component', () => {
 
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeDefined();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
 
     // Press Escape
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -69,7 +68,7 @@ describe('JournalSortDropdown Component', () => {
 
     // Open again and click outside
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeDefined();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByTestId('outside'));
     expect(screen.queryByRole('listbox')).toBeNull();
   });

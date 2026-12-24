@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { FinishTimeIntensityDiagram } from '../FinishTimeIntensityDiagram';
@@ -30,10 +29,10 @@ describe('FinishTimeIntensityDiagram Component', () => {
     expect(screen.getAllByText(/Finish|Abgang/i).length).toBeGreaterThan(0);
 
     // Verify compact 4-tier persistence scale buttons
-    expect(screen.getByRole('button', { name: /Kurz|< 15s/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Mittel|15–45s/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Lang|45–90s/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Sehr lang|> 90s/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Kurz|< 15s/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mittel|15–45s/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lang|45–90s/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sehr lang|> 90s/i })).toBeInTheDocument();
 
     // Click "Long" persistence button
     const longBtn = screen.getByRole('button', { name: /Lang|45–90s/i });
@@ -41,9 +40,9 @@ describe('FinishTimeIntensityDiagram Component', () => {
     expect(handleSelectFinish).toHaveBeenCalledWith('Long');
 
     // Verify Lingering Notes Chips
-    expect(screen.getByText(/Dominante Noten im Nachklang|Dominant Lingering Notes/i)).toBeDefined();
-    expect(screen.getByText(/Peat|Torf/i)).toBeDefined();
-    expect(screen.getByText(/Vanilla|Vanille/i)).toBeDefined();
+    expect(screen.getByText(/Dominante Noten im Nachklang|Dominant Lingering Notes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Peat|Torf/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vanilla|Vanille/i)).toBeInTheDocument();
 
     // Verify Finish Character & Warmth chips
     const dryChip = screen.getByRole('button', { name: /Dry|Trocken/i });
@@ -104,7 +103,7 @@ describe('FinishTimeIntensityDiagram Component', () => {
 
     // Click expand
     fireEvent.click(expandBtn);
-    expect(screen.getByRole('button', { name: /Tag10/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Show less|Weniger/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Tag10/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show less|Weniger/i })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { User, BookOpen, Book } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';

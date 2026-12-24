@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { ThemeToggle } from '../ThemeToggle';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { LanguageProvider } from '@/context/LanguageContext';
-import React from 'react';
 
 describe('ThemeToggle Component', () => {
   beforeEach(() => {

@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { AromaIcon } from '@/components/ui/AromaIcon';
 import {
-  FlavorDescriptor,
   translateFlavorTag,
   getStoredCustomFlavors,
   findFlavorDescriptor,
@@ -31,21 +30,9 @@ interface FlavorTagSelectorProps {
   spiritId?: string;
 }
 
-export function isTagSelected(desc: FlavorDescriptor, selectedTags: string[] = []): boolean {
-  if (!selectedTags || selectedTags.length === 0) return false;
+import { isTagSelected } from '@/lib/flavor-matching';
 
-  const descEN = desc.name.EN.toLowerCase();
-  const descDE = desc.name.DE.toLowerCase();
-  const descId = desc.id.toLowerCase();
-  const aliases = (desc.aliases || []).map((a) => a.toLowerCase());
-
-  return selectedTags.some((tag) => {
-    const t = tag.trim().toLowerCase();
-    if (!t) return false;
-
-    return t === descId || t === descEN || t === descDE || aliases.includes(t);
-  });
-}
+export { isTagSelected };
 
 export function FlavorTagSelector({
   noseFlavorTags = [],

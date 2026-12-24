@@ -72,7 +72,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     renderWithProviders(<Home />);
 
     // Should display welcome screen branding
-    expect(screen.getByText('Your Fine Spirits Tasting Journal')).toBeDefined();
+    expect(screen.getByText('Your Fine Spirits Tasting Journal')).toBeInTheDocument();
   });
 
   it('navigates to bookshelf overview when welcome onboarding is completed', async () => {
@@ -83,7 +83,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     // Wait for the hydration loading screen to clear and reveal overview
     const journalCard = await screen.findByText('My Journal');
     expect(journalCard).toBeDefined();
-    expect(screen.getByText('A mock journal for testing')).toBeDefined();
+    expect(screen.getByText('A mock journal for testing')).toBeInTheDocument();
   });
 
   it('renders the empty cellar state UI when the active journal has 0 spirits', async () => {
@@ -140,7 +140,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     fireEvent.click(profileBtns[0]);
 
     // Verify Profile view content (e.g. settings text)
-    expect(screen.getByText('Language')).toBeDefined();
+    expect(screen.getByText('Language')).toBeInTheDocument();
 
     // 3. Navigate back to overview via the Journals bookshelf tab in bottom nav
     const journalNavBtns = screen.getAllByTitle(/My Journals/i);
@@ -164,7 +164,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     // 2. Open Profile via the Profile icon/tab
     const profileBtns = await screen.findAllByTitle(/You/i);
     fireEvent.click(profileBtns[0]);
-    expect(screen.getByText('Language')).toBeDefined();
+    expect(screen.getByText('Language')).toBeInTheDocument();
 
     // 3. Toggle Profile OFF by clicking Profile icon again
     fireEvent.click(profileBtns[0]);

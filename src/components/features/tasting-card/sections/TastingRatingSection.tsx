@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Spirit } from '@/types/spirit.types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { TranslationKey } from '@/lib/i18n/translations';
