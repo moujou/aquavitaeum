@@ -105,6 +105,17 @@ Activated via `document.documentElement.setAttribute('data-theme', 'pub-dark')` 
 | `--wood-selection` / `--fab-bg` | `#236E46` | Deep clover green active toggle buttons & primary CTAs. |
 | `--fab-text` | `#FDFBF7` | Crisp ivory white button text and icons. |
 
+### 3.6 Semantic Chart, Danger & Elevation Tokens
+
+Defined in both `:root` and `[data-theme="pub-dark"]` in `src/app/globals.css` so SVG chart gradients, destructive actions, FABs, and toasts never hardcode hex values or raw box shadows:
+
+| Token Name | Role & Surface |
+| :--- | :--- |
+| `--chart-nose-start` / `--chart-nose-mid` / `--chart-nose-end` | Amber radial/linear SVG gradient stops for the Nose sensory polygon (`ActiveSensoryShape.tsx`). |
+| `--chart-taste-start` / `--chart-taste-mid` / `--chart-taste-end` | Coastal Teal SVG gradient stops for the Palate sensory polygon (`ActiveSensoryShape.tsx`). |
+| `--danger-bg` / `--danger-bg-hover` / `--danger-border` / `--danger-text` | Destructive action buttons (`ConfirmDialog.tsx`) and error toast notifications (`ToastContext.tsx`). |
+| `--shadow-fab` / `--shadow-toast` / `--shadow-toast-err` | Theme-calibrated elevation shadows for floating desktop action buttons and toast notifications. |
+
 ---
 
 ## 🔤 4. Typography Scale & Font Pairings
