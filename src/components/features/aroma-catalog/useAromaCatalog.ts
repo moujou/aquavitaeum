@@ -44,7 +44,7 @@ import {
   notifyDataMutated,
 } from '@/lib/sync-events';
 import { useLanguage } from '@/context/LanguageContext';
-import { useToast } from '@/context/ToastContext';
+import { useToastActions } from '@/context/ToastContext';
 import type {
   FilteredCategoryGroup,
   SpiritAromaMatch,
@@ -63,7 +63,7 @@ export function useAromaCatalog({
   selectedCategoryId,
 }: UseAromaCatalogOptions) {
   const { language } = useLanguage();
-  const { showToast } = useToast();
+  const { showToast } = useToastActions();
   const effectiveTaxonomy = useFlavorTaxonomy();
   const [allSpirits, setAllSpirits] = useState<Spirit[]>([]);
 

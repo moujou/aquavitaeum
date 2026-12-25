@@ -229,15 +229,15 @@ export function RadarGradientDefs({ noseGradId, tasteGradId, hubGradId }: RadarG
   return (
     <defs>
       <radialGradient id={noseGradId} cx="50%" cy="50%" r="65%">
-        <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.45" />
-        <stop offset="55%" stopColor="#D97706" stopOpacity="0.30" />
-        <stop offset="100%" stopColor="#B45309" stopOpacity="0.14" />
+        <stop offset="0%" stopColor="var(--chart-nose-start)" stopOpacity="0.45" />
+        <stop offset="55%" stopColor="var(--chart-nose-mid)" stopOpacity="0.30" />
+        <stop offset="100%" stopColor="var(--chart-nose-end)" stopOpacity="0.14" />
       </radialGradient>
 
       <radialGradient id={tasteGradId} cx="50%" cy="50%" r="65%">
-        <stop offset="0%" stopColor="#14B8A6" stopOpacity="0.45" />
-        <stop offset="55%" stopColor="#0D9488" stopOpacity="0.30" />
-        <stop offset="100%" stopColor="#0F766E" stopOpacity="0.14" />
+        <stop offset="0%" stopColor="var(--chart-taste-start)" stopOpacity="0.45" />
+        <stop offset="55%" stopColor="var(--chart-taste-mid)" stopOpacity="0.30" />
+        <stop offset="100%" stopColor="var(--chart-taste-end)" stopOpacity="0.14" />
       </radialGradient>
 
       <radialGradient id={hubGradId} cx="45%" cy="40%" r="60%">

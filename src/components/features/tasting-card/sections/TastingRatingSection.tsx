@@ -10,7 +10,6 @@ import { BarVerdictRoleSelector } from './BarVerdictRoleSelector';
 
 interface TastingRatingSectionProps {
   spirit: Spirit;
-  stars?: number;
   update: <K extends keyof Spirit>(key: K, value: Spirit[K]) => void;
   t: (key: TranslationKey) => string;
 }

@@ -10,11 +10,11 @@ export interface AquaVitaeumFullBackup {
   aromaCatalog?: AromaCatalogSnapshot;
 }
 
-export function sanitizeBackupFileName(name: string): string {
+function sanitizeBackupFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Untitled';
 }
 
-export function triggerJsonDownload(payload: unknown, fileName: string): void {
+function triggerJsonDownload(payload: unknown, fileName: string): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

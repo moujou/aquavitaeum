@@ -55,7 +55,7 @@ export default function AppHeader({
   onNavigateToSpirit,
   onNavigateToAroma,
 }: AppHeaderProps) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const JournalIcon = journalLayout === 'bookshelf' ? Book : BookOpen;
 
   return (
@@ -101,7 +101,7 @@ export default function AppHeader({
           {isSelectMode && activeView !== 'aroma-catalog' ? (
             <div className="flex items-center justify-center h-10 px-5 rounded-full bg-[var(--pub-bg-alt)] border border-[var(--parchment-border)] text-xs font-display tracking-wide text-[var(--wood-selection)] font-bold shadow-xs select-none animate-fade-in">
               <span className="w-2 h-2 rounded-full bg-[var(--wood-selection)] animate-pulse mr-2" />
-              {language === 'DE' ? 'Auswahlmodus aktiv' : 'Selection Mode Active'}
+              {t('selectModeActive')}
             </div>
           ) : (
             <GlobalSearch
@@ -213,7 +213,7 @@ export default function AppHeader({
             {isSelectMode && activeView !== 'aroma-catalog' ? (
               <div className="flex items-center justify-center h-8 px-4 rounded-full bg-[var(--pub-bg-alt)] border border-[var(--parchment-border)] text-[11px] font-display tracking-wide text-[var(--wood-selection)] font-bold shadow-xs select-none animate-fade-in">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--wood-selection)] animate-pulse mr-2" />
-                {language === 'DE' ? 'Auswahlmodus' : 'Select Mode'}
+                {t('selectModeShort')}
               </div>
             ) : (
               <GlobalSearch

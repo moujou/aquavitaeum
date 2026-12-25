@@ -8,9 +8,9 @@ import { Language, TranslationKey } from '@/lib/i18n/translations';
 import { cn } from '@/lib/utils';
 
 export type VolumeUnit = 'ml' | 'cl' | 'l' | 'fl oz';
-export const SUPPORTED_VOLUME_UNITS: VolumeUnit[] = ['ml', 'cl', 'l', 'fl oz'];
+const SUPPORTED_VOLUME_UNITS: VolumeUnit[] = ['ml', 'cl', 'l', 'fl oz'];
 
-export function convertMlToUnit(ml: number, unit: VolumeUnit): number {
+function convertMlToUnit(ml: number, unit: VolumeUnit): number {
   switch (unit) {
     case 'cl':
       return Math.round((ml / 10) * 100) / 100;
@@ -24,7 +24,7 @@ export function convertMlToUnit(ml: number, unit: VolumeUnit): number {
   }
 }
 
-export function convertUnitToMl(val: number, unit: VolumeUnit): number {
+function convertUnitToMl(val: number, unit: VolumeUnit): number {
   switch (unit) {
     case 'cl':
       return Math.round(val * 10);

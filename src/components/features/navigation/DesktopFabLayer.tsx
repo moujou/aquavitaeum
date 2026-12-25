@@ -22,7 +22,7 @@ export function DesktopFabLayer({
   onGoToOverview,
   onPrimaryCreate,
 }: DesktopFabLayerProps) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   if (activeView === 'profile' || activeView === 'loading' || activeView === 'welcome') {
     return null;
@@ -32,22 +32,14 @@ export function DesktopFabLayer({
   const JournalFabIcon = journalLayout === 'bookshelf' ? Book : BookOpen;
 
   const backLabel =
-    activeView === 'journal-detail'
-      ? language === 'DE'
-        ? 'Zurück zur Notiz-Übersicht'
-        : 'Back to Journal Overview'
-      : language === 'DE'
-        ? 'Zurück zur Journal-Übersicht'
-        : 'Back to Journals';
+    activeView === 'journal-detail' ? t('backToJournalOverview') : t('backToJournals');
 
   const createLabel =
     activeView === 'aroma-catalog'
       ? t('addAromaBtn')
       : activeView === 'overview'
         ? t('createJournalBtn')
-        : language === 'DE'
-          ? 'Neue Notiz'
-          : 'New Note';
+        : t('newNote');
 
   return (
     <div className="hidden lg:block absolute inset-0 pointer-events-none z-30">
@@ -57,7 +49,7 @@ export function DesktopFabLayer({
             key="desktop-fab-back"
             type="button"
             onClick={activeView === 'journal-detail' ? onBackToLanding : onGoToOverview}
-            className="pointer-events-auto absolute bottom-10 left-4 xl:-left-10 2xl:-left-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[0_12px_32px_-4px_rgba(0,0,0,0.38),0_4px_12px_-2px_rgba(24,94,55,0.28)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
+            className="pointer-events-auto absolute bottom-10 left-4 xl:-left-10 2xl:-left-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[var(--shadow-fab)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
             title={backLabel}
             aria-label={backLabel}
           >
@@ -73,7 +65,7 @@ export function DesktopFabLayer({
           key="desktop-fab-plus"
           type="button"
           onClick={onPrimaryCreate}
-          className="pointer-events-auto absolute bottom-10 right-4 xl:-right-10 2xl:-right-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[0_12px_32px_-4px_rgba(0,0,0,0.38),0_4px_12px_-2px_rgba(24,94,55,0.28)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
+          className="pointer-events-auto absolute bottom-10 right-4 xl:-right-10 2xl:-right-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[var(--shadow-fab)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
           title={createLabel}
           aria-label={createLabel}
         >

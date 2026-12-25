@@ -1,7 +1,5 @@
 import {
   AromaCatalogSnapshot,
-  CustomFlavorCategory,
-  CustomFlavorDescriptor,
   CustomFlavorSubcategory,
   StandardFlavorOverride,
 } from '@/types/spirit.types';
@@ -388,5 +386,3 @@ export class AromaCatalogDriveSync {
     };
   }
 }
-
-export type { CustomFlavorDescriptor, CustomFlavorCategory, CustomFlavorSubcategory };

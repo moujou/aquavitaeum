@@ -28,7 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 
 export function AiAssistantSettingsSection() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   // Never store the raw API key in React state (prevents inspection via React DevTools)
   const [maskedKey, setMaskedKey] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -80,10 +80,7 @@ export function AiAssistantSettingsSection() {
         setIsEditing(false);
         setTestResult({
           type: 'success',
-          message:
-            language === 'DE'
-              ? 'API-Key erfolgreich verifiziert und sicher auf diesem Gerät gespeichert!'
-              : 'API key successfully verified and securely stored on this device!',
+          message: t('aiKeySavedToast'),
         });
       } else {
         setTestResult({
@@ -130,10 +127,7 @@ export function AiAssistantSettingsSection() {
     setIsEditing(true);
     setTestResult({
       type: 'success',
-      message:
-        language === 'DE'
-          ? 'API-Key wurde von diesem Gerät entfernt.'
-          : 'API key has been removed from this device.',
+      message: t('aiKeyRemovedToast'),
     });
   };
 
@@ -163,7 +157,7 @@ export function AiAssistantSettingsSection() {
         {hasActiveKey && !isEditing && (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/30 text-[var(--forest-green)] text-xs font-mono font-semibold shrink-0 shadow-2xs">
             <CheckCircle2 size={13} className="shrink-0" />
-            <span>{language === 'DE' ? 'Aktiv' : 'Active'}</span>
+            <span>{t('aiActiveBadge')}</span>
           </div>
         )}
       </div>
@@ -179,7 +173,7 @@ export function AiAssistantSettingsSection() {
                   {maskedKey}
                 </p>
                 <p className="text-[11px] text-[var(--sepia-muted)] truncate">
-                  {language === 'DE' ? 'Lokal auf diesem Gerät gespeichert' : 'Stored locally on this device'}
+                  {t('aiStoredLocally')}
                 </p>
               </div>
             </div>
@@ -191,8 +185,8 @@ export function AiAssistantSettingsSection() {
                 onClick={handleLiveTest}
                 disabled={isTesting}
                 className="w-10 h-10 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:bg-black/5 text-[var(--sepia-text)] hover:text-[var(--forest-green)] flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Verbindung testen' : 'Test connection'}
-                aria-label={language === 'DE' ? 'Verbindung testen' : 'Test connection'}
+                title={t('aiTestConnectionTooltip')}
+                aria-label={t('aiTestConnectionTooltip')}
               >
                 <RefreshCw size={16} className={cn(isTesting && 'animate-spin text-[var(--forest-green)]')} />
               </button>
@@ -206,8 +200,8 @@ export function AiAssistantSettingsSection() {
                   setTestResult(null);
                 }}
                 className="w-10 h-10 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:bg-black/5 text-[var(--sepia-text)] hover:text-[var(--foreground)] flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Key ändern' : 'Edit key'}
-                aria-label={language === 'DE' ? 'Key ändern' : 'Edit key'}
+                title={t('aiEditKeyTooltip')}
+                aria-label={t('aiEditKeyTooltip')}
               >
                 <Edit2 size={16} />
               </button>
@@ -216,8 +210,8 @@ export function AiAssistantSettingsSection() {
                 type="button"
                 onClick={handleRemove}
                 className="w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] text-[var(--sepia-muted)] hover:text-red-700 hover:bg-red-500/10 hover:border-red-300 transition-all cursor-pointer shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Key entfernen' : 'Remove key'}
-                aria-label={language === 'DE' ? 'Key entfernen' : 'Remove key'}
+                title={t('aiRemoveKeyTooltip')}
+                aria-label={t('aiRemoveKeyTooltip')}
               >
                 <Trash2 size={16} />
               </button>
@@ -228,22 +222,16 @@ export function AiAssistantSettingsSection() {
           <div className="pt-3 border-t border-[var(--parchment-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0">
               <p className="text-xs font-display font-semibold text-[var(--foreground)]">
-                {language === 'DE' ? 'Analyse-Modus' : 'Analysis Mode'}
+                {t('aiAnalysisMode')}
               </p>
               <p className="text-[11px] font-body text-[var(--sepia-muted)] mt-0.5">
-                {modelPreference === 'detailed'
-                  ? language === 'DE'
-                    ? 'Ausführliches Profil mit automatischem Kontingent-Fallback'
-                    : 'Detailed profile with automatic quota fallback'
-                  : language === 'DE'
-                    ? 'Schnelle Analyse mit maximalem Tageskontingent'
-                    : 'Fast analysis with maximum daily quota'}
+                {modelPreference === 'detailed' ? t('aiModeDetailedDesc') : t('aiModeFastDesc')}
               </p>
             </div>
 
             <div
               role="group"
-              aria-label={language === 'DE' ? 'Analyse-Modus' : 'Analysis Mode'}
+              aria-label={t('aiAnalysisMode')}
               className="inline-flex p-0.5 rounded-lg bg-[var(--pub-bg-alt)]/70 border border-[var(--parchment-border)] shrink-0 self-start sm:self-auto"
             >
               <button
@@ -257,7 +245,7 @@ export function AiAssistantSettingsSection() {
                     : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
                 )}
               >
-                {language === 'DE' ? 'Detailliert' : 'Detailed'}
+                {t('aiModeDetailed')}
               </button>
               <button
                 type="button"
@@ -270,7 +258,7 @@ export function AiAssistantSettingsSection() {
                     : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
                 )}
               >
-                {language === 'DE' ? 'Sparsam' : 'Quota Saver'}
+                {t('aiModeFast')}
               </button>
             </div>
           </div>

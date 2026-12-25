@@ -19,9 +19,9 @@ export default defineConfig({
         'src/app/layout.tsx',
       ],
       thresholds: {
-        lines: 70,
-        branches: 58,
-        functions: 68,
+        lines: 75,
+        branches: 60,
+        functions: 70,
       },
     },
   },

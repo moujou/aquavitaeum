@@ -86,12 +86,13 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Detect circular runtime imports across source files
+  // Detect circular runtime imports & forbid accidental console.log across source files
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/__tests__/**'],
     rules: {
       'import/no-cycle': ['error', { ignoreExternal: true }],
+      'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
   // Testing Library best-practice checks

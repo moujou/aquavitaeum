@@ -5,7 +5,7 @@ import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
 import { useLanguage } from '@/context/LanguageContext';
 import type { TranslationKey } from '@/lib/i18n/translations';
 
-export const APP_LOADING_PHRASE_KEYS: readonly TranslationKey[] = [
+const APP_LOADING_PHRASE_KEYS: readonly TranslationKey[] = [
   'loadingPhrase1',
   'loadingPhrase2',
   'loadingPhrase3',

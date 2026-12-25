@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { CustomFlavorSubcategory, FlavorProfile } from '@/types/spirit.types';
 import {
   RADAR_DIMENSION_COLORS,
@@ -48,16 +49,22 @@ export function AromaFormTab({
   onEmojiChange,
 }: AromaFormTabProps) {
   const { language, t } = useLanguage();
+  const nameInputId = useId();
+  const descriptionInputId = useId();
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
       {/* Left Column: Name, Description, Category, Subcategory & Color */}
       <div className="md:col-span-6 flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]">
+          <label
+            htmlFor={nameInputId}
+            className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]"
+          >
             {t('flavorNameLabel')} <span className="text-red-500">*</span>
           </label>
           <input
+            id={nameInputId}
             type="text"
             autoFocus
             value={name}
@@ -69,10 +76,14 @@ export function AromaFormTab({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]">
+          <label
+            htmlFor={descriptionInputId}
+            className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]"
+          >
             {language === 'DE' ? 'Beschreibung' : 'Description'}
           </label>
           <input
+            id={descriptionInputId}
             type="text"
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}

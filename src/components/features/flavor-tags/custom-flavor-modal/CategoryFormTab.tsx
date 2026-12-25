@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { MAX_FLAVOR_CATEGORIES } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -27,6 +28,7 @@ export function CategoryFormTab({
   isMaxCategoriesReached,
 }: CategoryFormTabProps) {
   const { language, t } = useLanguage();
+  const catNameInputId = useId();
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -66,10 +68,14 @@ export function CategoryFormTab({
         )}
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]">
+          <label
+            htmlFor={catNameInputId}
+            className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]"
+          >
             Name <span className="text-red-500">*</span>
           </label>
           <input
+            id={catNameInputId}
             type="text"
             autoFocus
             value={catName}

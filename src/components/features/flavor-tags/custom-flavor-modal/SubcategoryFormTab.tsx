@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import {
   RADAR_DIMENSION_COLORS,
   type FlavorCategory,
@@ -29,16 +30,21 @@ export function SubcategoryFormTab({
   effectiveTaxonomy,
 }: SubcategoryFormTabProps) {
   const { language } = useLanguage();
+  const subNameInputId = useId();
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
       {/* Left Column: Subcategory Name & Parent Category */}
       <div className="md:col-span-6 flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]">
+          <label
+            htmlFor={subNameInputId}
+            className="text-xs sm:text-sm font-display font-bold tracking-wide text-[var(--foreground)]"
+          >
             Name <span className="text-red-500">*</span>
           </label>
           <input
+            id={subNameInputId}
             type="text"
             autoFocus
             value={subName}

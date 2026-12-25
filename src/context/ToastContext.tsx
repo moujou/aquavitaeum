@@ -119,8 +119,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 'pointer-events-auto cursor-pointer select-none rounded-full px-4.5 py-2.5 border flex items-center gap-2.5 text-xs sm:text-sm font-body font-semibold max-w-full',
                 isClosing ? 'animate-toast-out' : 'animate-toast-in',
                 activeToast.type === 'error'
-                  ? 'bg-red-700 border-red-400/50 text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
-                  : 'bg-[var(--fab-bg)] border-[var(--fab-border)] text-[var(--fab-text)] shadow-[0_12px_32px_rgba(0,0,0,0.42),0_4px_14px_rgba(35,115,71,0.35)]'
+                  ? 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)] shadow-[var(--shadow-toast-err)]'
+                  : 'bg-[var(--fab-bg)] border-[var(--fab-border)] text-[var(--fab-text)] shadow-[var(--shadow-toast)]'
               )}
             >
               {activeToast.type === 'error' ? (

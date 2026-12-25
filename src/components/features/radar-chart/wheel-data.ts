@@ -7,6 +7,7 @@ import {
   getCategoryByDescriptorId,
   isCustomFlavorInCategory,
   RADAR_DIMENSION_COLORS,
+  DEFAULT_CATEGORY_COLOR,
   type FlavorCategory,
   type FlavorSubcategory,
   type FlavorDescriptor,
@@ -287,7 +288,7 @@ export function computeActiveCategoriesData(
                   matchedCustom.color ??
                   cat.color ??
                   RADAR_DIMENSION_COLORS[matchedCustom.radarDimension] ??
-                  '#C59B27',
+                  DEFAULT_CATEGORY_COLOR,
                 description: matchedCustom.description,
                 aliases: [
                   matchedCustom.name,
@@ -301,7 +302,7 @@ export function computeActiveCategoriesData(
             id: tag.toLowerCase().replace(/\s+/g, '_'),
             name: { EN: tag, DE: tag },
             radarDimension: cat.radarDimension,
-            color: RADAR_DIMENSION_COLORS[cat.radarDimension] ?? '#C59B27',
+            color: RADAR_DIMENSION_COLORS[cat.radarDimension] ?? DEFAULT_CATEGORY_COLOR,
             aliases: [tag],
           };
 

@@ -8,6 +8,7 @@ import {
   getStoredCustomFlavors,
   findFlavorDescriptor,
   RADAR_DIMENSION_COLORS,
+  DEFAULT_CATEGORY_COLOR,
 } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { SpotlightFlavorSearch } from '@/components/features/flavor-tags/SpotlightFlavorSearch';
@@ -180,7 +181,7 @@ export function FlavorTagSelector({
                 const chipColor =
                   customMatch?.color ??
                   desc?.color ??
-                  (desc?.radarDimension ? RADAR_DIMENSION_COLORS[desc.radarDimension] : '#C59B27');
+                  (desc?.radarDimension ? RADAR_DIMENSION_COLORS[desc.radarDimension] : DEFAULT_CATEGORY_COLOR);
                 const emoji = customMatch?.emoji ?? desc?.emoji;
 
                 return (

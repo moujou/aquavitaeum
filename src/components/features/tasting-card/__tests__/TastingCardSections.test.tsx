@@ -148,7 +148,6 @@ describe('Modular OO Tasting Card Sections', () => {
         <LanguageProvider>
           <TastingRatingSection
             spirit={sampleSpirit}
-            stars={4.5}
             update={updateFn}
             t={mockT}
           />

@@ -224,7 +224,7 @@ function CustomFlavorDialog({
       isOpen={true}
       onClose={onClose}
       title={modalTitle}
-      headerIcon={<AromaIcon className="w-6 h-6 text-amber-200 shrink-0" />}
+      headerIcon={<AromaIcon className="w-6 h-6 text-[var(--brass-light)] shrink-0" />}
       closeLabel={t('close')}
       maxWidthClassName="max-w-4xl"
       zIndexClassName="z-[1100]"

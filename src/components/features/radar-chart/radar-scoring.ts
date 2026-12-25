@@ -2,6 +2,7 @@ import type { FlavorProfile, CustomFlavorDescriptor } from '@/types/spirit.types
 import {
   SPIRIT_FLAVOR_TAXONOMY,
   RADAR_DIMENSION_COLORS,
+  DEFAULT_CATEGORY_COLOR,
   getEffectiveFlavorTaxonomy,
   getDescriptorsByRadarDimension,
   getDescriptorsByCategory,
@@ -80,7 +81,7 @@ export function getDynamicRadarCategories(effectiveTaxonomy?: FlavorCategory[]) 
       shortEn: !wasRenamed && canonical ? canonical.shortEn : formatShortRadarLabel(cat.name.EN),
       shortDe: !wasRenamed && canonical ? canonical.shortDe : formatShortRadarLabel(cat.name.DE),
       emoji: cat.emoji !== undefined ? cat.emoji : (canonical?.emoji || ''),
-      color: cat.color || canonical?.color || RADAR_DIMENSION_COLORS[cat.radarDimension] || '#C59B27',
+      color: cat.color || canonical?.color || RADAR_DIMENSION_COLORS[cat.radarDimension] || DEFAULT_CATEGORY_COLOR,
     };
   });
 }

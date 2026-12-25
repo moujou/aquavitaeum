@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, type ChangeEvent } from 'react';
 import { Trash2, Edit3, X, CheckCircle2, BookOpen, Download, Upload, AlertCircle, CheckSquare } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { useToast } from '@/context/ToastContext';
+import { useToastActions } from '@/context/ToastContext';
 import type { JournalWithStats } from '@/hooks/useJournals';
 import type { JournalShelfLayout } from '@/hooks/useLayoutPreference';
 import type { JournalSortOption } from '@/types/spirit.types';
@@ -50,7 +50,7 @@ export function JournalsOverview({
   onSelectModeChange,
 }: JournalsOverviewProps) {
   const { t, language } = useLanguage();
-  const { showToast } = useToast();
+  const { showToast } = useToastActions();
   const isDE = language === 'DE';
 
   const { sortBy, setSortBy, sortedJournals } = useJournalSort(journals);

@@ -1,13 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Search, Star, BookOpen, X } from 'lucide-react';
 import { SpiritType } from '@/types/spirit.types';
 import type { AppView } from '@/types/navigation.types';
 import { JournalWithStats } from '@/hooks/useJournals';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
+import { tn } from '@/lib/i18n/translations';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface GlobalSearchProps {
@@ -40,6 +41,8 @@ export default function GlobalSearch({
 }: GlobalSearchProps) {
   const { t, language } = useLanguage();
   const searchRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
+  const isDropdownOpen = globalSearchQuery.trim() !== '' && activeView !== 'aroma-catalog';
 
   const searchResults = useGlobalSearch(
     globalSearchQuery,
@@ -102,6 +105,11 @@ export default function GlobalSearch({
         <Search size={17} className="text-[var(--forest-green)] mr-3 flex-shrink-0" />
         <input
           type="text"
+          role="combobox"
+          aria-label={t('searchPlaceholderGlobal')}
+          aria-expanded={isDropdownOpen}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
           value={globalSearchQuery}
           onChange={(e) => setGlobalSearchQuery(e.target.value)}
           placeholder={t('searchPlaceholderGlobal')}
@@ -121,8 +129,8 @@ export default function GlobalSearch({
       </div>
 
       {/* Search Results Dropdown (hidden when live-filtering on Aroma Catalog view) */}
-      {globalSearchQuery.trim() !== '' && activeView !== 'aroma-catalog' && (
-        <div className="absolute top-13 left-0 right-0 bg-[var(--pub-bg-panel)] border border-[var(--parchment-border)] rounded-2xl shadow-2xl z-50 p-2.5 max-h-[380px] overflow-y-auto divide-y divide-[var(--parchment-divider)] animate-fade-in">
+      {isDropdownOpen && (
+        <div id={listboxId} role="listbox" className="absolute top-13 left-0 right-0 bg-[var(--pub-bg-panel)] border border-[var(--parchment-border)] rounded-2xl shadow-2xl z-50 p-2.5 max-h-[380px] overflow-y-auto divide-y divide-[var(--parchment-divider)] animate-fade-in">
           {searchResults.journals.length === 0 && searchResults.spirits.length === 0 && searchResults.aromas.length === 0 ? (
             <p className="text-center text-xs text-[var(--sepia-muted)] py-4 italic">
               {t('noMatchesFound')}
@@ -174,7 +182,7 @@ export default function GlobalSearch({
                             {j.description || t('noDescriptionProvided')}
                           </p>
                           <p className="text-[11px] text-[var(--sepia-muted)]/70 truncate mt-0.5">
-                            {j.bottleCount} {j.bottleCount === 1 ? 'Note' : 'Notes'}
+                            {j.bottleCount} {tn('noteSingular', 'notePlural', j.bottleCount, language)}
                           </p>
                         </div>
                       </a>
