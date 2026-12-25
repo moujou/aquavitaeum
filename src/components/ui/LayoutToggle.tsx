@@ -12,21 +12,17 @@ interface LayoutToggleProps {
 }
 
 export function LayoutToggle({ value, onChange, className }: LayoutToggleProps) {
-  let listLabel = 'List View';
-  let cardLabel = 'Card View';
-
-  try {
-    const lang = useLanguage();
-    if (lang?.t) {
-      listLabel = lang.t('layoutListView');
-      cardLabel = lang.t('layoutCardView');
-    }
-  } catch {
-    // Graceful fallback for test environments without LanguageProvider
-  }
+  const { t } = useLanguage();
+  const listLabel = t('layoutListView');
+  const cardLabel = t('layoutCardView');
 
   return (
-    <div className={cn('bg-[var(--pub-bg-alt)] border border-[var(--parchment-border)] rounded-lg p-0.5 flex gap-0.5', className)}>
+    <div
+      className={cn(
+        'bg-[var(--pub-bg-alt)] border border-[var(--parchment-border)] rounded-lg p-0.5 flex gap-0.5',
+        className
+      )}
+    >
       <button
         type="button"
         onClick={() => onChange('list')}

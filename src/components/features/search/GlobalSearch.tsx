@@ -1,30 +1,26 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Search, Star, BookOpen, X } from 'lucide-react';
-import { db } from '@/lib/db';
 import { SpiritType } from '@/types/spirit.types';
+import type { AppView } from '@/types/navigation.types';
 import { JournalWithStats } from '@/hooks/useJournals';
+import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
 import { useLanguage } from '@/context/LanguageContext';
-import {
-  getEffectiveFlavorTaxonomy,
-  getStoredCustomFlavors,
-  RADAR_DIMENSION_COLORS,
-  isCustomFlavorInCategory,
-} from '@/data/spirit-flavor-taxonomy';
 
 interface GlobalSearchProps {
   journals: JournalWithStats[];
-  activeView?: 'loading' | 'welcome' | 'overview' | 'journal-landing' | 'journal-detail' | 'aroma-catalog' | 'profile';
+  activeView?: AppView;
   setActiveJournalId: (id: string | null) => void;
-  setActiveView: (view: 'loading' | 'welcome' | 'overview' | 'journal-landing' | 'journal-detail' | 'aroma-catalog' | 'profile') => void;
+  setActiveView: (view: AppView) => void;
   selectSpirit: (id: string) => void;
   globalSearchQuery: string;
   setGlobalSearchQuery: (q: string) => void;
   globalTypeFilter?: SpiritType | 'All';
   setGlobalTypeFilter?: (t: SpiritType | 'All') => void;
+  onSelectJournal?: (journalId: string) => void;
   onNavigateToSpirit?: (spiritId: string, journalId: string) => void;
   onNavigateToAroma?: (aromaName: string) => void;
 }
@@ -38,17 +34,20 @@ export default function GlobalSearch({
   globalSearchQuery,
   setGlobalSearchQuery,
   globalTypeFilter,
+  onSelectJournal,
   onNavigateToSpirit,
   onNavigateToAroma,
 }: GlobalSearchProps) {
   const { t, language } = useLanguage();
   const searchRef = useRef<HTMLDivElement>(null);
 
-  const [searchResults, setSearchResults] = useState<{
-    journals: { id: string; name: string; coverImage?: string; recentImages?: string[]; bottleCount: number; averageRating: number; description?: string }[];
-    spirits: { id: string; name: string; distillery: string; bottler?: string; journalId: string; journalName: string; thumbnailImage?: string; region: string; rating100: number; spiritType: string }[];
-    aromas: { id: string; name: string; emoji: string; color: string; categoryName: string; categoryEmoji: string }[];
-  }>({ journals: [], spirits: [], aromas: [] });
+  const searchResults = useGlobalSearch(
+    globalSearchQuery,
+    journals,
+    language,
+    activeView,
+    globalTypeFilter
+  );
 
   // Close search dropdown on click outside when not using live page filtering on the Aroma Catalog view
   useEffect(() => {
@@ -66,146 +65,6 @@ export default function GlobalSearch({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [setGlobalSearchQuery, activeView]);
 
-  // Global search effect
-  useEffect(() => {
-    if (!globalSearchQuery.trim() || activeView === 'aroma-catalog') {
-      const timer = setTimeout(() => {
-        setSearchResults({ journals: [], spirits: [], aromas: [] });
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-
-    let isMounted = true;
-    const query = globalSearchQuery.trim().toLowerCase();
-
-    async function performGlobalSearch() {
-      try {
-        const matchingJournals = journals
-          .filter(j => j.name.toLowerCase().includes(query) || (j.description && j.description.toLowerCase().includes(query)))
-          .map(j => ({
-            id: j.id,
-            name: j.name,
-            coverImage: j.coverImage,
-            recentImages: j.recentImages,
-            bottleCount: j.bottleCount,
-            averageRating: j.averageRating,
-            description: j.description
-          }));
-
-        const allSpirits = await db.spirits.toArray();
-        const matchingSpirits = allSpirits
-          .filter(s => {
-            const matchesType = !globalTypeFilter || globalTypeFilter === 'All' || s.spiritType === globalTypeFilter;
-            const matchesText = (s.name || '').toLowerCase().includes(query) ||
-                                (s.distillery || '').toLowerCase().includes(query) ||
-                                (s.bottler || '').toLowerCase().includes(query) ||
-                                (s.region || '').toLowerCase().includes(query) ||
-                                (s.spiritType || '').toLowerCase().includes(query) ||
-                                (s.noseFlavorTags || []).some(tag => tag.toLowerCase().includes(query)) ||
-                                (s.tasteFlavorTags || []).some(tag => tag.toLowerCase().includes(query)) ||
-                                (s.flavorTags || []).some(tag => tag.toLowerCase().includes(query));
-            return matchesType && matchesText;
-          })
-          .map(s => {
-            const journal = journals.find(j => j.id === s.journalId);
-            const targetJournalId = s.journalId || (journals[0]?.id ?? 'default-compendium');
-            const targetJournalName = journal ? journal.name : (journals[0]?.name ?? 'My Journal');
-            return {
-              id: s.id,
-              name: s.name,
-              distillery: s.distillery,
-              bottler: s.bottler,
-              journalId: targetJournalId,
-              journalName: targetJournalName,
-              thumbnailImage: s.thumbnailImage,
-              region: s.region,
-              rating100: s.rating100,
-              spiritType: s.spiritType
-            };
-          });
-
-        // Search Aromas across effective taxonomy and custom flavors
-        const effectiveTaxonomy = getEffectiveFlavorTaxonomy();
-        const customFlavors = getStoredCustomFlavors();
-        const matchingAromas: {
-          id: string;
-          name: string;
-          emoji: string;
-          color: string;
-          categoryName: string;
-          categoryEmoji: string;
-        }[] = [];
-        const seenAromaIds = new Set<string>();
-
-        for (const cat of effectiveTaxonomy) {
-          const catTitle = cat.name[language] ?? cat.name.EN;
-          const catColor = cat.color ?? RADAR_DIMENSION_COLORS[cat.radarDimension] ?? '#C59B27';
-
-          for (const cf of customFlavors) {
-            if (!isCustomFlavorInCategory(cf, cat) || seenAromaIds.has(cf.id)) continue;
-            const matchesCf =
-              cf.name.toLowerCase().includes(query) ||
-              (cf.description && cf.description.toLowerCase().includes(query));
-            if (matchesCf) {
-              seenAromaIds.add(cf.id);
-              matchingAromas.push({
-                id: cf.id,
-                name: cf.name,
-                emoji: cf.emoji || cat.emoji,
-                color: cf.color || catColor,
-                categoryName: catTitle,
-                categoryEmoji: cat.emoji,
-              });
-            }
-          }
-
-          for (const sub of cat.subcategories) {
-            for (const desc of sub.descriptors) {
-              if (seenAromaIds.has(desc.id)) continue;
-              const matchesDesc =
-                desc.name.EN.toLowerCase().includes(query) ||
-                desc.name.DE.toLowerCase().includes(query) ||
-                desc.id.toLowerCase().includes(query) ||
-                (desc.description && desc.description.toLowerCase().includes(query)) ||
-                (desc.aliases || []).some((a) => a.toLowerCase().includes(query));
-              if (matchesDesc) {
-                seenAromaIds.add(desc.id);
-                matchingAromas.push({
-                  id: desc.id,
-                  name: desc.name[language] ?? desc.name.EN,
-                  emoji: desc.emoji || cat.emoji,
-                  color: desc.color || catColor,
-                  categoryName: catTitle,
-                  categoryEmoji: cat.emoji,
-                });
-              }
-            }
-          }
-        }
-
-        matchingAromas.sort((a, b) => {
-          const aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
-          const bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
-          if (aStarts !== bStarts) return aStarts - bStarts;
-          return a.name.localeCompare(b.name);
-        });
-
-        if (isMounted) {
-          setSearchResults({
-            journals: matchingJournals,
-            spirits: matchingSpirits,
-            aromas: matchingAromas.slice(0, 10),
-          });
-        }
-      } catch (err) {
-        console.error('Failed to perform global search:', err);
-      }
-    }
-
-    performGlobalSearch();
-    return () => { isMounted = false; };
-  }, [globalSearchQuery, globalTypeFilter, journals, activeView, language]);
-
   const handleSelectSpirit = (spiritId: string, journalId: string) => {
     if (onNavigateToSpirit) {
       onNavigateToSpirit(spiritId, journalId);
@@ -218,9 +77,13 @@ export default function GlobalSearch({
   };
 
   const handleSelectJournal = (journalId: string) => {
-    setActiveJournalId(journalId);
-    setActiveView('journal-landing');
     setGlobalSearchQuery('');
+    if (onSelectJournal) {
+      onSelectJournal(journalId);
+    } else {
+      setActiveJournalId(journalId);
+      setActiveView('journal-landing');
+    }
   };
 
   const handleSelectAroma = (aromaName: string) => {

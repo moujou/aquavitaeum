@@ -15,7 +15,7 @@ import {
   getCategoryForRadarDimension,
   getEffectiveFlavorTaxonomy,
   inferCategoryFromTagName,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { useLanguage } from '@/context/LanguageContext';
 import { X, Pipette, Trash2 } from 'lucide-react';
 import { AromaIcon } from '@/components/ui/AromaIcon';

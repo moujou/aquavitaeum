@@ -8,7 +8,7 @@ import {
   getStoredCustomSubcategories,
   FlavorDescriptor,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { useLanguage } from '@/context/LanguageContext';
 import { isTagSelected } from '@/lib/flavor-matching';

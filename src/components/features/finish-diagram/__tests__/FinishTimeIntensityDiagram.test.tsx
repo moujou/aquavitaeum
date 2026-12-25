@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { FinishTimeIntensityDiagram } from '../FinishTimeIntensityDiagram';
-import { getFlavorColor } from '@/data/spirit-flavor-taxonomy';
+import { getFlavorColor } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { LanguageProvider } from '@/context/LanguageContext';
 
 describe('FinishTimeIntensityDiagram Component', () => {

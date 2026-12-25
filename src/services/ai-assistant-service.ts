@@ -32,7 +32,7 @@ import {
   getAllFlavorDescriptors,
   getEffectiveFlavorTaxonomy,
   resolveSmartCatalogAroma,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 
 export type AiModelPreference = 'detailed' | 'fast';
 

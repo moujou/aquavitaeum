@@ -8,7 +8,7 @@ import {
 } from '@/types/spirit.types';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateFinishCharacter } from '@/lib/i18n/translations';
-import { translateFlavorTag, getFlavorColor } from '@/data/spirit-flavor-taxonomy';
+import { translateFlavorTag, getFlavorColor } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';

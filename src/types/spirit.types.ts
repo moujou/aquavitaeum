@@ -29,7 +29,7 @@ export const SPIRIT_TYPES = [
   'Other',
 ] as const;
 
-export type SpiritType = string;
+export type SpiritType = (typeof SPIRIT_TYPES)[number] | (string & {});
 
 export const SPIRIT_COLOURS = [
   'Gin Clear',
@@ -55,7 +55,7 @@ export const SPIRIT_COLOURS = [
   'Treacle',
 ] as const;
 
-export type SpiritColour = typeof SPIRIT_COLOURS[number] | string;
+export type SpiritColour = (typeof SPIRIT_COLOURS)[number] | (string & {});
 
 /** Canonical hex colour values for the 21-shade sommelier scale, used for UI rendering and animated ribbons. */
 export const SPIRIT_COLOUR_HEX: Record<string, string> = {
@@ -103,7 +103,7 @@ export const SPIRIT_GLANCES = [
   'Watery',
 ] as const;
 
-export type SpiritGlance = typeof SPIRIT_GLANCES[number] | string;
+export type SpiritGlance = (typeof SPIRIT_GLANCES)[number] | (string & {});
 
 export const SPIRIT_CHARACTERISTICS = [
   'Cask Strength',
@@ -123,7 +123,7 @@ export const SPIRIT_CHARACTERISTICS = [
   'Virgin Oak',
 ] as const;
 
-export type SpiritCharacteristic = typeof SPIRIT_CHARACTERISTICS[number] | string;
+export type SpiritCharacteristic = (typeof SPIRIT_CHARACTERISTICS)[number] | (string & {});
 
 export const TASTING_ADDITIONS = ['Water', 'On the Rocks', 'With Chocolate'] as const;
 
@@ -147,7 +147,7 @@ export const SPIRIT_FINISH_CHARACTERS = [
   'Mineral',
 ] as const;
 
-export type SpiritFinishCharacter = typeof SPIRIT_FINISH_CHARACTERS[number] | string;
+export type SpiritFinishCharacter = (typeof SPIRIT_FINISH_CHARACTERS)[number] | (string & {});
 
 export const SPIRIT_BAR_ROLES = [
   'Daily Sipper',
@@ -160,7 +160,7 @@ export const SPIRIT_BAR_ROLES = [
   'Connoisseur Choice',
 ] as const;
 
-export type SpiritBarRole = typeof SPIRIT_BAR_ROLES[number] | string;
+export type SpiritBarRole = (typeof SPIRIT_BAR_ROLES)[number] | (string & {});
 
 export interface FinishCurveParams {
   startTime: number;
@@ -286,7 +286,10 @@ export interface Spirit {
   finishCurves?: Record<string, FinishCurveParams>;
   noseProfile: FlavorProfile;
   tasteProfile: FlavorProfile;
-  /** Overall aggregated tasting flavor tags. */
+  /**
+   * Overall aggregated tasting flavor tags.
+   * @deprecated Derived union of `noseFlavorTags` and `tasteFlavorTags`; retained for backward compatibility with older Drive clients.
+   */
   flavorTags: string[];
   /** Independent flavor tags selected specifically under Nose. */
   noseFlavorTags?: string[];
@@ -304,13 +307,19 @@ export interface Spirit {
   thumbnailImage?: string;
   /** Production attributes & characteristics (Extensible Multi-Chip array) */
   characteristics?: string[];
+  /** @deprecated Superseded by `characteristics` chip array. */
   isCaskStrength?: boolean;
+  /** @deprecated Superseded by `characteristics` chip array. */
   addedColour?: boolean;
+  /** @deprecated Superseded by `characteristics` chip array. */
   chillFiltered?: boolean;
   /** Tasting Additions / Serving methods (Extensible Multi-Chip array) */
   tastingAdditions?: string[];
+  /** @deprecated Superseded by `tastingAdditions` chip array. */
   addedWater?: boolean;
+  /** @deprecated Superseded by `tastingAdditions` chip array. */
   onTheRocks?: boolean;
+  /** @deprecated Superseded by `tastingAdditions` chip array. */
   withChocolate?: boolean;
   /** Optional Serving & Pairing Notes */
   servingNotes?: string;

@@ -45,7 +45,14 @@ const eslintConfig = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['@/services/*', '@/hooks/*', '@/context/*', '@/components/*', '@/app/*'],
+          patterns: [
+            '@/lib/*',
+            '@/services/*',
+            '@/hooks/*',
+            '@/context/*',
+            '@/components/*',
+            '@/app/*',
+          ],
         },
       ],
     },
@@ -57,7 +64,24 @@ const eslintConfig = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['@/app/*'],
+          patterns: ['@/components/*', '@/app/*'],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@/lib/db',
+              message: 'Presentation components must access IndexedDB via hooks or repositories.',
+            },
+          ],
         },
       ],
     },

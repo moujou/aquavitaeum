@@ -22,7 +22,7 @@ import {
   saveCustomSubcategory,
   deleteCustomSubcategory,
   assignAromaToSubcategory,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import {
   CustomFlavorCategory,
   CustomFlavorDescriptor,

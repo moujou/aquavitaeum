@@ -20,7 +20,7 @@ import {
   getDescriptorsByCategory,
   translateFlavorTag,
   getCategoryByDescriptorId,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import {

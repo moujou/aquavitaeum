@@ -148,4 +148,54 @@ describe('Database Migrations (real IndexedDB via fake-indexeddb)', () => {
 
     upgraded.close();
   });
+
+  it('v5 upgrade idempotently migrates localStorage tombstones and aroma catalog into Dexie tables', async () => {
+    const dbName = uniqueDbName('v4_to_v5_storage');
+
+    // Seed v4 DB
+    const v4Db = new Dexie(dbName);
+    v4Db.version(4).stores({
+      spirits: 'id, journalId, spiritType, distillery, name, rating100',
+      journals: 'id, name, createdAt',
+    });
+    await v4Db.open();
+    v4Db.close();
+
+    // Seed legacy localStorage entries before opening v5
+    localStorage.setItem(
+      'aqua-vitaeum-tombstones',
+      JSON.stringify({
+        'deleted-spirit-1': {
+          id: 'deleted-spirit-1',
+          type: 'spirit',
+          deletedAt: '2026-06-10T10:00:00.000Z',
+        },
+      })
+    );
+    localStorage.setItem(
+      'aquavitaeum_custom_flavors',
+      JSON.stringify([
+        {
+          id: 'custom_smoked_plum',
+          name: 'Smoked Plum',
+          emoji: '🍑',
+          radarDimension: 'fruity',
+          categoryId: 'fruchtig',
+        },
+      ])
+    );
+
+    const upgraded = new AquaVitaeumDatabase(dbName);
+    await upgraded.open();
+
+    const migratedTombstone = await upgraded.tombstones.get('deleted-spirit-1');
+    expect(migratedTombstone?.type).toBe('spirit');
+    expect(migratedTombstone?.deletedAt).toBe('2026-06-10T10:00:00.000Z');
+
+    const migratedCatalog = await upgraded.aromaCatalog.get('primary');
+    expect(migratedCatalog?.snapshot.customFlavors).toHaveLength(1);
+    expect(migratedCatalog?.snapshot.customFlavors[0].name).toBe('Smoked Plum');
+
+    upgraded.close();
+  });
 });

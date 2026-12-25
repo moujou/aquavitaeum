@@ -1,12 +1,13 @@
 import type { Table } from 'dexie';
 import { db } from '@/lib/db';
 import { Journal, Spirit } from '@/types/spirit.types';
+import type { TombstoneRecord } from '@/types/sync.types';
 import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 import {
   AromaDeleteSource,
   purgeDeletedAromasFromSpirit,
 } from '@/lib/flavor-matching';
-import { recordTombstone, removeTombstone } from '@/lib/sync-tombstones';
+import { syncTombstoneMirrorAfterCommit } from '@/lib/sync-tombstones';
 
 /**
  * Helper that runs `fn` inside a Dexie read-write transaction when the active `db`
@@ -73,46 +74,73 @@ export async function upsertSpiritIfNewer(
 }
 
 /**
- * Atomically deletes a journal and all of its tasting notes in a single Dexie transaction.
- * Tombstones are recorded ONLY after the transaction commits.
+ * Atomically deletes a journal, all of its tasting notes, AND writes their tombstones
+ * inside ONE single Dexie v5 transaction (`[db.journals, db.spirits, db.tombstones]`).
  */
 export async function deleteJournalCascade(journalId: string): Promise<string[]> {
-  const deletedSpiritIds = await runWriteTx([db.journals, db.spirits], async () => {
+  const nowIso = new Date().toISOString();
+  const hasTombstonesTable = Boolean(db.tombstones && typeof db.tombstones.bulkPut === 'function');
+  const tables: Table[] = hasTombstonesTable
+    ? [db.journals, db.spirits, db.tombstones]
+    : [db.journals, db.spirits];
+
+  const { childIds, tombstones } = await runWriteTx(tables, async () => {
     const childSpirits = await db.spirits.where('journalId').equals(journalId).toArray();
-    const childIds = childSpirits.map((s) => s.id);
+    const ids = childSpirits.map((s) => s.id);
     await db.spirits.where('journalId').equals(journalId).delete();
     await db.journals.delete(journalId);
-    return childIds;
+
+    const records: TombstoneRecord[] = [
+      { id: journalId, type: 'journal', deletedAt: nowIso },
+      ...ids.map((id): TombstoneRecord => ({ id, type: 'spirit', deletedAt: nowIso })),
+    ];
+
+    if (hasTombstonesTable) {
+      await db.tombstones.bulkPut(records);
+    }
+
+    return { childIds: ids, tombstones: records };
   });
 
-  // Record tombstones only after the DB commit succeeds
-  recordTombstone(journalId, 'journal');
-  for (const spiritId of deletedSpiritIds) {
-    recordTombstone(spiritId, 'spirit');
-  }
-
-  return deletedSpiritIds;
+  syncTombstoneMirrorAfterCommit(tombstones);
+  return childIds;
 }
 
 /**
- * Deletes a single spirit in Dexie and records its tombstone only after the delete succeeds.
+ * Atomically deletes a single spirit AND writes its tombstone inside ONE Dexie v5 transaction.
  */
 export async function deleteSpiritTransactional(spiritId: string): Promise<void> {
-  await runWriteTx(db.spirits, async () => {
+  const nowIso = new Date().toISOString();
+  const hasTombstonesTable = Boolean(db.tombstones && typeof db.tombstones.put === 'function');
+  const tables: Table[] = hasTombstonesTable ? [db.spirits, db.tombstones] : [db.spirits];
+  const record: TombstoneRecord = { id: spiritId, type: 'spirit', deletedAt: nowIso };
+
+  await runWriteTx(tables, async () => {
     await db.spirits.delete(spiritId);
+    if (hasTombstonesTable) {
+      await db.tombstones.put(record);
+    }
   });
-  recordTombstone(spiritId, 'spirit');
+
+  syncTombstoneMirrorAfterCommit([record]);
 }
 
 /**
- * Atomically imports journals and spirits via transactional `bulkPut`.
+ * Atomically imports journals and spirits via transactional `bulkPut` and clears tombstones if requested.
  */
 export async function importJournalsAndSpiritsTransactional(
   journals: Journal[],
   spirits: Spirit[],
   options: { clearTombstones?: boolean } = {}
 ): Promise<{ importedJournals: number; importedSpirits: number }> {
-  await runWriteTx([db.journals, db.spirits], async () => {
+  const hasTombstonesTable = Boolean(
+    options.clearTombstones && db.tombstones && typeof db.tombstones.bulkDelete === 'function'
+  );
+  const tables: Table[] = hasTombstonesTable
+    ? [db.journals, db.spirits, db.tombstones]
+    : [db.journals, db.spirits];
+
+  await runWriteTx(tables, async () => {
     if (journals.length > 0) {
       if (typeof db.journals.bulkPut === 'function') {
         await db.journals.bulkPut(journals);
@@ -131,11 +159,17 @@ export async function importJournalsAndSpiritsTransactional(
         }
       }
     }
+    if (hasTombstonesTable) {
+      const ids = [...journals.map((j) => j.id), ...spirits.map((s) => s.id)];
+      if (ids.length > 0) {
+        await db.tombstones.bulkDelete(ids);
+      }
+    }
   });
 
   if (options.clearTombstones) {
-    for (const j of journals) removeTombstone(j.id);
-    for (const s of spirits) removeTombstone(s.id);
+    const ids = [...journals.map((j) => j.id), ...spirits.map((s) => s.id)];
+    syncTombstoneMirrorAfterCommit([], ids);
   }
 
   return {

@@ -24,7 +24,7 @@ import {
   assignAromaToSubcategory,
   resolveSmartCatalogAroma,
   registerCustomFlavorIfMissing,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { getDynamicRadarCategories } from '@/components/features/radar-chart/FlavorRadarChart';
 
 describe('AromaCatalogView Component', () => {

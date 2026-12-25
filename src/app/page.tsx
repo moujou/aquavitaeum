@@ -459,6 +459,7 @@ export default function Home() {
           onLeaveProfile={handleLeaveProfile}
           onEnterAromaCatalog={handleEnterAromaCatalog}
           onGoToOverview={handleGoToOverview}
+          onSelectJournal={handleSelectJournal}
           globalSearchQuery={globalSearchQuery}
           setGlobalSearchQuery={setGlobalSearchQuery}
           globalTypeFilter={globalTypeFilter}

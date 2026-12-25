@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { FlavorTagSelector, isTagSelected } from '../FlavorTagSelector';
-import { SPIRIT_FLAVOR_TAXONOMY } from '@/data/spirit-flavor-taxonomy';
+import { SPIRIT_FLAVOR_TAXONOMY } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { LanguageProvider } from '@/context/LanguageContext';
 

@@ -8,7 +8,7 @@ import {
   getStoredCustomFlavors,
   findFlavorDescriptor,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { SpotlightFlavorSearch } from '@/components/features/flavor-tags/SpotlightFlavorSearch';
 import { SensoryCompassDrawer } from '@/components/features/flavor-tags/SensoryCompassDrawer';

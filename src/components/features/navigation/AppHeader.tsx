@@ -4,6 +4,7 @@ import { User, BookOpen, Book } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { SpiritType } from '@/types/spirit.types';
+import type { AppView } from '@/types/navigation.types';
 import { JournalWithStats } from '@/hooks/useJournals';
 import { JournalShelfLayout } from '@/hooks/useLayoutPreference';
 import GlobalSearch from '@/components/features/search/GlobalSearch';
@@ -13,8 +14,8 @@ interface AppHeaderProps {
   basePath: string;
   journals: JournalWithStats[];
   journalLayout?: JournalShelfLayout;
-  activeView: 'loading' | 'welcome' | 'overview' | 'journal-landing' | 'journal-detail' | 'aroma-catalog' | 'profile';
-  setActiveView: (view: 'loading' | 'welcome' | 'overview' | 'journal-landing' | 'journal-detail' | 'aroma-catalog' | 'profile') => void;
+  activeView: AppView;
+  setActiveView: (view: AppView) => void;
   setActiveJournalId: (id: string | null) => void;
   selectSpirit: (id: string) => void;
   isBottomBarVisible: boolean;
@@ -22,6 +23,7 @@ interface AppHeaderProps {
   onLeaveProfile: () => void;
   onEnterAromaCatalog?: () => void;
   onGoToOverview?: () => void;
+  onSelectJournal?: (journalId: string) => void;
   globalSearchQuery: string;
   setGlobalSearchQuery: (q: string) => void;
   globalTypeFilter: SpiritType | 'All';
@@ -44,6 +46,7 @@ export default function AppHeader({
   onLeaveProfile,
   onEnterAromaCatalog,
   onGoToOverview,
+  onSelectJournal,
   globalSearchQuery,
   setGlobalSearchQuery,
   globalTypeFilter,
@@ -111,6 +114,7 @@ export default function AppHeader({
               setGlobalSearchQuery={setGlobalSearchQuery}
               globalTypeFilter={globalTypeFilter}
               setGlobalTypeFilter={setGlobalTypeFilter}
+              onSelectJournal={onSelectJournal}
               onNavigateToSpirit={onNavigateToSpirit}
               onNavigateToAroma={onNavigateToAroma}
             />
@@ -184,8 +188,12 @@ export default function AppHeader({
           <button
             type="button"
             onClick={() => {
-              setActiveJournalId(null);
-              setActiveView('overview');
+              if (onGoToOverview) {
+                onGoToOverview();
+              } else {
+                setActiveJournalId(null);
+                setActiveView('overview');
+              }
             }}
             className="w-9 h-9 flex items-center justify-center flex-shrink-0 cursor-pointer active:scale-90 transition-transform select-none"
             title={t('appTitle')}
@@ -218,6 +226,7 @@ export default function AppHeader({
                 setGlobalSearchQuery={setGlobalSearchQuery}
                 globalTypeFilter={globalTypeFilter}
                 setGlobalTypeFilter={setGlobalTypeFilter}
+                onSelectJournal={onSelectJournal}
                 onNavigateToSpirit={onNavigateToSpirit}
                 onNavigateToAroma={onNavigateToAroma}
               />

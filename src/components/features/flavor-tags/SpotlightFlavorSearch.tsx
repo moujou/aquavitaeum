@@ -5,7 +5,7 @@ import { Search, Check } from 'lucide-react';
 import {
   getAllFlavorDescriptors,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateRadarDimension } from '@/lib/i18n/translations';
 import { isTagSelected } from '@/lib/flavor-matching';

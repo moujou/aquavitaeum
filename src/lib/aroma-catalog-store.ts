@@ -14,13 +14,15 @@ import {
 } from '@/lib/schemas/aroma-catalog.schema';
 import { parseSafeTimestamp } from '@/lib/schemas/spirit.schema';
 import { recordTombstone, removeTombstone } from '@/lib/sync-tombstones';
+import { db } from '@/lib/db';
+import { STORAGE_KEYS } from '@/lib/storage-keys';
 
 export const AROMA_STORAGE_KEYS = {
-  customFlavors: 'aquavitaeum_custom_flavors',
-  standardOverrides: 'aquavitaeum_standard_flavor_overrides',
-  customCategories: 'aquavitaeum_custom_categories',
-  customSubcategories: 'aquavitaeum_custom_subcategories',
-  deletedDefaultSubcategories: 'aquavitaeum_deleted_default_subcategories',
+  customFlavors: STORAGE_KEYS.customFlavors,
+  standardOverrides: STORAGE_KEYS.standardFlavorOverrides,
+  customCategories: STORAGE_KEYS.customCategories,
+  customSubcategories: STORAGE_KEYS.customSubcategories,
+  deletedDefaultSubcategories: STORAGE_KEYS.deletedDefaultSubcategories,
 } as const;
 
 export interface KeyValueStorage {
@@ -36,6 +38,9 @@ export interface KeyValueStorage {
  */
 export class AromaCatalogStore {
   private readonly customStorage?: KeyValueStorage;
+  private version = 0;
+  private readonly listeners = new Set<() => void>();
+  private dexieSyncQueued = false;
 
   private memoryCustomFlavors: CustomFlavorDescriptor[] = [];
   private memoryStandardOverrides: Record<string, StandardFlavorOverride> = {};
@@ -45,6 +50,79 @@ export class AromaCatalogStore {
 
   constructor(storage?: KeyValueStorage) {
     this.customStorage = storage;
+  }
+
+  public getVersion(): number {
+    return this.version;
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Returns a lightweight fingerprint covering both in-memory version and raw backing storage,
+   * so derived caches invalidate even when tests mutate localStorage directly.
+   */
+  public getStorageFingerprint(): string {
+    const store = this.storage;
+    if (!store) return `mem:${this.version}`;
+    return [
+      this.version,
+      store.getItem(AROMA_STORAGE_KEYS.customFlavors) ?? '',
+      store.getItem(AROMA_STORAGE_KEYS.standardOverrides) ?? '',
+      store.getItem(AROMA_STORAGE_KEYS.customCategories) ?? '',
+      store.getItem(AROMA_STORAGE_KEYS.customSubcategories) ?? '',
+      store.getItem(AROMA_STORAGE_KEYS.deletedDefaultSubcategories) ?? '',
+    ].join('|');
+  }
+
+  private bumpVersionAndNotify(): void {
+    this.version += 1;
+    for (const listener of this.listeners) {
+      listener();
+    }
+    this.scheduleDexieMirror();
+  }
+
+  private scheduleDexieMirror(): void {
+    if (this.customStorage || this.dexieSyncQueued) return;
+    if (!db?.aromaCatalog || typeof db.aromaCatalog.put !== 'function') return;
+    this.dexieSyncQueued = true;
+    queueMicrotask(() => {
+      this.dexieSyncQueued = false;
+      const nowIso = new Date().toISOString();
+      const snapshot = this.exportSnapshot(nowIso);
+      void db.aromaCatalog
+        .put({ key: 'primary', snapshot, updatedAt: nowIso })
+        .catch(() => {
+          // Non-fatal mirror write when DB is unavailable
+        });
+    });
+  }
+
+  /**
+   * Hydrates the store from Dexie v5 `db.aromaCatalog` when localStorage is empty
+   * (e.g., after browser storage eviction or fresh hydration).
+   */
+  public async hydrateFromDexie(): Promise<boolean> {
+    if (this.customStorage) return false;
+    if (!db?.aromaCatalog || typeof db.aromaCatalog.get !== 'function') return false;
+    try {
+      const record = await db.aromaCatalog.get('primary');
+      if (!record?.snapshot) return false;
+      const current = this.exportSnapshot();
+      if (!AromaCatalogStore.hasCustomizations(current) && AromaCatalogStore.hasCustomizations(record.snapshot)) {
+        this.applySnapshot(record.snapshot);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   }
 
   private get storage(): KeyValueStorage | null {
@@ -57,22 +135,26 @@ export class AromaCatalogStore {
 
   private safeWrite(key: string, value: unknown): void {
     const store = this.storage;
-    if (!store) return;
-    try {
-      store.setItem(key, JSON.stringify(value));
-    } catch {
-      // ignore quota/private-mode storage errors
+    if (store) {
+      try {
+        store.setItem(key, JSON.stringify(value));
+      } catch {
+        // ignore quota/private-mode storage errors; Dexie mirror still persists
+      }
     }
+    this.bumpVersionAndNotify();
   }
 
   private safeRemove(key: string): void {
     const store = this.storage;
-    if (!store) return;
-    try {
-      store.removeItem(key);
-    } catch {
-      // ignore storage errors
+    if (store) {
+      try {
+        store.removeItem(key);
+      } catch {
+        // ignore storage errors
+      }
     }
+    this.bumpVersionAndNotify();
   }
 
   // ─── Custom Flavors ────────────────────────────────────────────────────────

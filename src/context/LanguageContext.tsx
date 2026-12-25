@@ -1,9 +1,16 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  type ReactNode,
+} from 'react';
 import { Language, TranslationKey, t as translate } from '@/lib/i18n/translations';
-
-const LOCAL_STORAGE_LANG_KEY = 'aquavitaeum_language_setting';
+import { STORAGE_KEYS } from '@/lib/storage-keys';
 
 interface LanguageContextValue {
   language: Language;
@@ -11,18 +18,21 @@ interface LanguageContextValue {
   t: (key: TranslationKey) => string;
 }
 
-const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
+const DEFAULT_LANGUAGE_CONTEXT: LanguageContextValue = {
+  language: 'EN',
+  setLanguage: () => {},
+  t: (key: TranslationKey) => translate(key, 'EN'),
+};
+
+const LanguageContext = createContext<LanguageContextValue>(DEFAULT_LANGUAGE_CONTEXT);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  // Initialize state synchronously to prevent first-render language flickering
   const [language, setLanguageState] = useState<Language>(() => {
     if (typeof window !== 'undefined') {
-      // 1. Check if user already has a saved preference
-      const cached = window.localStorage.getItem(LOCAL_STORAGE_LANG_KEY);
+      const cached = window.localStorage.getItem(STORAGE_KEYS.language);
       if (cached === 'DE' || cached === 'EN') {
         return cached as Language;
       }
-      // 2. If first-time load, fall back to browser's system language
       const browserLang = window.navigator.language;
       if (browserLang.startsWith('de')) {
         return 'DE';
@@ -31,7 +41,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return 'EN';
   });
 
-  // Sync HTML lang attribute for screen readers, CSS :lang(), and spellcheck
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language.toLowerCase();
@@ -43,29 +52,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.setItem(LOCAL_STORAGE_LANG_KEY, newLang);
+        window.localStorage.setItem(STORAGE_KEYS.language, newLang);
       } catch {
         // Ignore storage quota error
       }
     }
   }, []);
 
-  const t = useCallback(
-    (key: TranslationKey) => translate(key, language),
-    [language],
+  const t = useCallback((key: TranslationKey) => translate(key, language), [language]);
+
+  const value = useMemo<LanguageContextValue>(
+    () => ({ language, setLanguage, t }),
+    [language, setLanguage, t]
   );
 
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
-      {children}
-    </LanguageContext.Provider>
-  );
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
-export function useLanguage() {
-  const context = useContext(LanguageContext);
-  if (!context) {
-    throw new Error('useLanguage must be used within a LanguageProvider');
-  }
-  return context;
+export function useLanguage(): LanguageContextValue {
+  return useContext(LanguageContext);
 }

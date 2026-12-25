@@ -13,7 +13,7 @@ import {
   findFlavorDescriptor,
   getCategoryByDescriptorId,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';

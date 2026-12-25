@@ -1,15 +1,13 @@
 import { db } from '@/lib/db';
-import { AromaCatalogSnapshot, Journal, Spirit } from '@/types/spirit.types';
+import { Journal, Spirit } from '@/types/spirit.types';
 import {
   normalizeLegacySpirit,
   parseSafeTimestamp,
   parseSpiritData,
 } from '@/lib/schemas/spirit.schema';
-import { isValidJournalData, parseJournalData } from '@/lib/schemas/journal.schema';
-import { sanitizeAromaCatalogSnapshot } from '@/lib/schemas/aroma-catalog.schema';
+import { parseJournalData } from '@/lib/schemas/journal.schema';
 import { parseDeletionsManifest } from '@/lib/schemas/deletions.schema';
 import { notifyRemoteSyncCompleted } from '@/lib/sync-events';
-import { generateUuid } from '@/lib/spirit-utils';
 import { DEFAULT_JOURNAL_ID } from '@/data/radar-dimensions';
 import {
   getTombstones,
@@ -23,11 +21,25 @@ import {
   AromaCatalogMerger,
 } from '@/lib/aroma-catalog-sync';
 import {
-  importJournalsAndSpiritsTransactional,
   purgeTombstonedLocals,
   rehomeOrphanedSpirits,
   upsertSpiritIfNewer,
 } from '@/lib/repositories/spirit-repository';
+import { STORAGE_KEYS } from '@/lib/storage-keys';
+
+export type { AquaVitaeumFullBackup } from '@/lib/backup/backup-io';
+export {
+  downloadLocalBackupFile,
+  exportSingleSpiritFile,
+  exportJournalsToFile,
+  exportSpiritsToFile,
+} from '@/lib/backup/backup-io';
+export {
+  importLocalBackupFile,
+  parseSingleSpiritFile,
+  importJournalFile,
+  importSpiritsIntoJournal,
+} from '@/lib/backup/backup-codec';
 
 // ─── Constants & Types ────────────────────────────────────────────────────────
 
@@ -71,14 +83,6 @@ export interface SyncStats {
   deletedRemotes: number;
   skippedInvalidFiles: number;
   lastSyncedAt: string;
-}
-
-export interface AquaVitaeumFullBackup {
-  version: number;
-  exportedAt: string;
-  journals: Journal[];
-  spirits: Spirit[];
-  aromaCatalog?: AromaCatalogSnapshot;
 }
 
 export interface GoogleDriveFile {
@@ -993,7 +997,7 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
 
   const nowIso = new Date().toISOString();
   if (typeof window !== 'undefined') {
-    localStorage.setItem('aqua-vitaeum-last-sync-time', nowIso);
+    localStorage.setItem(STORAGE_KEYS.lastSyncTime, nowIso);
   }
 
   if (
@@ -1019,283 +1023,7 @@ export async function performGoogleDriveSync(token: string): Promise<SyncStats> 
   };
 }
 
-// ─── 4. Local File Export & Import (.json) ───────────────────────────────────
-
-function triggerJsonDownload(payload: unknown, fileName: string): void {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-/**
- * Exports all IndexedDB data + Aroma Catalog customizations into a single downloadable JSON backup file
- */
-export async function downloadLocalBackupFile(): Promise<void> {
-  const journals = await db.journals.toArray();
-  const spirits = await db.spirits.toArray();
-  const aromaCatalog = aromaCatalogStore.exportSnapshot();
-
-  const backup: AquaVitaeumFullBackup = {
-    version: 4,
-    exportedAt: new Date().toISOString(),
-    journals,
-    spirits,
-    aromaCatalog,
-  };
-
-  const dateStr = new Date().toISOString().split('T')[0];
-  triggerJsonDownload(backup, `aqua-vitaeum-backup-${dateStr}.json`);
-}
-
-/**
- * Imports a local JSON backup file into IndexedDB transactionally with Zod schema validation
- */
-export async function importLocalBackupFile(
-  file: File
-): Promise<{ importedSpirits: number; importedJournals: number }> {
-  const fileText = await readFileText(file);
-  const parsed = JSON.parse(fileText) as Partial<AquaVitaeumFullBackup>;
-
-  if (
-    !parsed.journals ||
-    !Array.isArray(parsed.journals) ||
-    !parsed.spirits ||
-    !Array.isArray(parsed.spirits)
-  ) {
-    throw new Error('Invalid backup file structure.');
-  }
-
-  const validJournals: Journal[] = [];
-  for (const j of parsed.journals) {
-    const validated = parseJournalData(j);
-    if (validated) validJournals.push(validated);
-  }
-
-  const validSpirits: Spirit[] = [];
-  for (const s of parsed.spirits) {
-    const { normalized } = normalizeLegacySpirit(s, { fillMissingTimestamps: true });
-    const validated = parseSpiritData(normalized);
-    if (validated) validSpirits.push(validated);
-  }
-
-  const result = await importJournalsAndSpiritsTransactional(validJournals, validSpirits);
-
-  if (parsed.aromaCatalog) {
-    const sanitizedCatalog = sanitizeAromaCatalogSnapshot(parsed.aromaCatalog);
-    if (sanitizedCatalog) {
-      const merger = new AromaCatalogMerger(() => false);
-      const merged = merger.merge(aromaCatalogStore.exportSnapshot(), sanitizedCatalog);
-      if (merged.localChanged) {
-        aromaCatalogStore.applySnapshot(merged.merged);
-      }
-    }
-  }
-
-  return result;
-}
-
-/**
- * Exports a single Spirit note as a standalone downloadable JSON file
- */
-export function exportSingleSpiritFile(spirit: Spirit): void {
-  const fileName = `${sanitizeFileName(spirit.distillery || 'Spirit')} - ${sanitizeFileName(spirit.name || 'Tasting Note')}.json`;
-  triggerJsonDownload(spirit, fileName);
-}
-
-async function readFileText(file: File): Promise<string> {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsText(file);
-  });
-}
-
-/**
- * Parses and validates a single Spirit note from a JSON file using Zod v4
- */
-export async function parseSingleSpiritFile(file: File): Promise<Spirit> {
-  const fileText = await readFileText(file);
-  const parsed = JSON.parse(fileText) as unknown;
-  const { normalized } = normalizeLegacySpirit(parsed, { fillMissingTimestamps: true });
-  const validated = parseSpiritData(normalized);
-
-  if (!validated) {
-    throw new Error('Invalid or corrupt tasting note JSON structure.');
-  }
-
-  return validated;
-}
-
-/**
- * Exports one or more journals and all their associated tasting notes to a JSON file
- */
-export async function exportJournalsToFile(journalIds: string[]): Promise<void> {
-  if (journalIds.length === 0) return;
-
-  const journals = await db.journals.where('id').anyOf(journalIds).toArray();
-  const spirits = await db.spirits.where('journalId').anyOf(journalIds).toArray();
-
-  const exportPayload = {
-    version: '1.0',
-    exportedAt: new Date().toISOString(),
-    type: 'journal-export',
-    journals,
-    spirits,
-  };
-
-  const fileName =
-    journals.length === 1
-      ? `Journal - ${sanitizeFileName(journals[0].name)}.json`
-      : `aqua-vitaeum-journals-${journals.length}-${new Date().toISOString().split('T')[0]}.json`;
-
-  triggerJsonDownload(exportPayload, fileName);
-}
-
-/**
- * Exports one or more selected spirit notes to a JSON file
- */
-export async function exportSpiritsToFile(spiritIds: string[], journalName?: string): Promise<void> {
-  if (spiritIds.length === 0) return;
-
-  const spirits = await db.spirits.where('id').anyOf(spiritIds).toArray();
-  if (spirits.length === 0) return;
-
-  if (spirits.length === 1) {
-    exportSingleSpiritFile(spirits[0]);
-    return;
-  }
-
-  const exportPayload = {
-    version: '1.0',
-    exportedAt: new Date().toISOString(),
-    type: 'spirits-export',
-    journalName: journalName || 'Compendium',
-    spirits,
-  };
-
-  const prefix = journalName ? `Notes - ${sanitizeFileName(journalName)}` : 'aqua-vitaeum-notes';
-  const fileName = `${prefix}-${spirits.length}-${new Date().toISOString().split('T')[0]}.json`;
-
-  triggerJsonDownload(exportPayload, fileName);
-}
-
-/**
- * Imports a journal export file (or single journal JSON) into IndexedDB transactionally
- */
-export async function importJournalFile(
-  file: File
-): Promise<{ journalCount: number; spiritCount: number }> {
-  const fileText = await readFileText(file);
-  const parsed = JSON.parse(fileText) as Record<string, unknown>;
-
-  // Case 1: Standard export payload with journals and spirits arrays
-  if (Array.isArray(parsed.journals) && Array.isArray(parsed.spirits)) {
-    const validJournals = parsed.journals
-      .map(parseJournalData)
-      .filter((j): j is Journal => j !== null);
-    const validSpirits = parsed.spirits
-      .map((s) => parseSpiritData(normalizeLegacySpirit(s, { fillMissingTimestamps: true }).normalized))
-      .filter((s): s is Spirit => s !== null);
-
-    const { importedJournals, importedSpirits } = await importJournalsAndSpiritsTransactional(
-      validJournals,
-      validSpirits
-    );
-    return { journalCount: importedJournals, spiritCount: importedSpirits };
-  }
-
-  // Case 2: Direct single journal object
-  if (isValidJournalData(parsed)) {
-    const validated = parseJournalData(parsed);
-    if (validated) {
-      await importJournalsAndSpiritsTransactional([validated], []);
-      return { journalCount: 1, spiritCount: 0 };
-    }
-  }
-
-  // Case 3: Direct spirits export payload (spirits array)
-  if (Array.isArray(parsed.spirits)) {
-    const validSpirits = parsed.spirits
-      .map((s) => parseSpiritData(normalizeLegacySpirit(s, { fillMissingTimestamps: true }).normalized))
-      .filter((s): s is Spirit => s !== null);
-    const { importedSpirits } = await importJournalsAndSpiritsTransactional([], validSpirits);
-    return { journalCount: 0, spiritCount: importedSpirits };
-  }
-
-  throw new Error('Invalid or corrupt journal JSON file.');
-}
-
-/**
- * Imports single or multiple spirit notes from a JSON file directly into a specific journal,
- * generating fresh UUIDs and updating timestamps transactionally.
- */
-export async function importSpiritsIntoJournal(
-  file: File,
-  targetJournalId: string
-): Promise<{ importedCount: number }> {
-  const fileText = await readFileText(file);
-  const parsed = JSON.parse(fileText) as Record<string, unknown>;
-
-  const spiritsToImport: Spirit[] = [];
-
-  if (Array.isArray(parsed.spirits)) {
-    for (const s of parsed.spirits) {
-      const { normalized } = normalizeLegacySpirit(s, { fallbackJournalId: targetJournalId });
-      const validated = parseSpiritData(normalized);
-      if (validated) spiritsToImport.push(validated);
-    }
-  } else {
-    const { normalized: normalizedSingle } = normalizeLegacySpirit(parsed, {
-      fallbackJournalId: targetJournalId,
-    });
-    const validatedSingle = parseSpiritData(normalizedSingle);
-    if (validatedSingle) {
-      spiritsToImport.push(validatedSingle);
-    } else if (Array.isArray(parsed)) {
-      for (const s of parsed) {
-        const { normalized } = normalizeLegacySpirit(s, { fallbackJournalId: targetJournalId });
-        const validated = parseSpiritData(normalized);
-        if (validated) spiritsToImport.push(validated);
-      }
-    } else {
-      throw new Error('Invalid or corrupt tasting note JSON file.');
-    }
-  }
-
-  if (spiritsToImport.length === 0) {
-    throw new Error('No valid tasting notes found in this file.');
-  }
-
-  const nowIso = new Date().toISOString();
-  const freshSpirits: Spirit[] = spiritsToImport.map((s) => ({
-    ...s,
-    id: generateUuid(),
-    journalId: targetJournalId,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  }));
-
-  const { importedSpirits } = await importJournalsAndSpiritsTransactional([], freshSpirits, {
-    clearTombstones: true,
-  });
-
-  return { importedCount: importedSpirits };
-}
-
-/**
- * Formats any Google Drive Sync, OAuth, or JSON File Import error into a clean,
- * app-styled localized message in German (DE) or English (EN).
- */
+// ─── 4. Error Formatting ─────────────────────────────────────────────────────
 export function formatSyncOrImportError(err: unknown, language: 'DE' | 'EN' = 'DE'): string {
   // Typed DriveApiError handling first (no fragile regex needed)
   if (err instanceof DriveApiError) {
