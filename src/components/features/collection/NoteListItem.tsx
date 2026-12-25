@@ -22,6 +22,8 @@ interface NoteListItemProps {
   onTouchCancel?: () => void;
   onTouchMove?: () => void;
   onTouchEnd?: (e: React.TouchEvent) => void;
+  /** Optional desktop hover quick-actions rendered in the header banner */
+  actions?: React.ReactNode;
 }
 
 export function NoteListItem({
@@ -33,6 +35,7 @@ export function NoteListItem({
   onTouchCancel,
   onTouchMove,
   onTouchEnd,
+  actions,
 }: NoteListItemProps) {
   const { language, t } = useLanguage();
   const colourHex = SPIRIT_COLOUR_HEX[spirit.colour as SpiritColour] ?? '#FFD700';
@@ -63,9 +66,17 @@ export function NoteListItem({
   }, [spirit.finishNotes]);
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       aria-pressed={isSelectMode ? isSelected : false}
       onTouchStart={onTouchStart}
       onTouchCancel={onTouchCancel}
@@ -73,7 +84,7 @@ export function NoteListItem({
       onTouchEnd={onTouchEnd}
       style={{ WebkitTouchCallout: 'none' } as React.CSSProperties}
       className={cn(
-        'w-full flex flex-col rounded-xl sm:rounded-2xl border transition-all duration-300 cursor-pointer group relative overflow-hidden text-left select-none',
+        'w-full flex flex-col rounded-xl sm:rounded-2xl border transition-all duration-300 cursor-pointer group relative overflow-hidden text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-accent)]',
         'bg-[var(--parchment-bg)] border border-[var(--parchment-border)] shadow-[0_6px_20px_-3px_rgba(35,20,8,0.12),0_2px_6px_rgba(35,20,8,0.06)]',
         isSelectMode
           ? isSelected
@@ -83,14 +94,15 @@ export function NoteListItem({
       )}
     >
       {/* ── 1. Signature Clover Green Top Header Banner (With Right-Aligned Score Medallion) ── */}
-      <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--wood-dark)]/80 flex items-center justify-between gap-3 min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
+      <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--wood-dark)]/80 flex items-center justify-between min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
             {spirit.name || spirit.distillery || spirit.bottler || 'Untitled Spirit Note'}
           </h3>
         </div>
+        {actions}
         {spirit.rating100 ? (
-          <div className="shrink-0 flex items-center justify-center self-center">
+          <div className="shrink-0 flex items-center justify-center self-center ml-3">
             <SommelierScoreMedallion score={spirit.rating100} size="xs" variant="badge" />
           </div>
         ) : null}
@@ -265,6 +277,6 @@ export function NoteListItem({
           </div>
         )}
       </div>
-    </button>
+    </div>
   );
 }

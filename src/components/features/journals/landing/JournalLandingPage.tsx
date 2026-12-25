@@ -12,6 +12,7 @@ import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { exportJournalsToFile, exportSpiritsToFile } from '@/lib/backup/backup-io';
 import { importSpiritsIntoJournal } from '@/lib/backup/backup-codec';
 import { notifyDataMutated } from '@/lib/sync-events';
+import { formatSpiritDisplayName } from '@/lib/spirit-utils';
 import { SpiritScanModal, SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 import { JournalLandingHeader } from './JournalLandingHeader';
@@ -51,6 +52,19 @@ export function JournalLandingPage({
   const { t, language } = useLanguage();
   const { showToast } = useToast();
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
+  const [pendingDeleteSpirit, setPendingDeleteSpirit] = useState<Spirit | null>(null);
+
+  const handleRequestDelete = (id: string) => {
+    setPendingDeleteSpirit(spirits.find((s) => s.id === id) ?? null);
+  };
+
+  const handleConfirmSingleDelete = async () => {
+    if (!pendingDeleteSpirit) return;
+    const id = pendingDeleteSpirit.id;
+    setPendingDeleteSpirit(null);
+    await onDeleteSpirit(id);
+    showToast(language === 'DE' ? 'Notiz gelöscht' : 'Note deleted', 'info');
+  };
 
   // ── Sorting state (persisted in localStorage) ─────────────────────────────
   const [sortBy, setSortBy] = useState<NoteSortOption>(() => {
@@ -249,6 +263,7 @@ export function JournalLandingPage({
             <NoteListView
               spirits={sortedAndFilteredSpirits}
               onSelect={onSelectSpirit}
+              onRequestDelete={handleRequestDelete}
               {...selectModeProps}
             />
           )}
@@ -256,6 +271,7 @@ export function JournalLandingPage({
             <NoteGridView
               spirits={sortedAndFilteredSpirits}
               onSelect={onSelectSpirit}
+              onRequestDelete={handleRequestDelete}
               {...selectModeProps}
             />
           )}
@@ -292,6 +308,29 @@ export function JournalLandingPage({
           }
         }}
         onCancel={() => setConfirmBulkDelete(false)}
+      />
+
+      {/* Single Note Delete Confirm Dialog (desktop hover quick-action) */}
+      <ConfirmDialog
+        isOpen={pendingDeleteSpirit !== null}
+        title={t('deleteModalTitle')}
+        subtitle={t('deleteModalSubtitle')}
+        message={
+          <>
+            {t('deleteModalMessage')}{' '}
+            <strong className="font-semibold text-[var(--foreground)]">
+              {pendingDeleteSpirit ? formatSpiritDisplayName(pendingDeleteSpirit) : ''}
+            </strong>
+            ?
+          </>
+        }
+        confirmLabel={t('confirmDelete')}
+        cancelLabel={t('cancel')}
+        closeLabel={t('close')}
+        onConfirm={() => {
+          void handleConfirmSingleDelete();
+        }}
+        onCancel={() => setPendingDeleteSpirit(null)}
       />
 
       {/* AI Assistant Spirit Scan Modal */}

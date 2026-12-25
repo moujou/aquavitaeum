@@ -169,14 +169,14 @@ export function JournalLandingHeader({
             </>
           ) : (
             <>
-              {/* Cask & Spirit AI Assistant Scan Button */}
+              {/* AI Analysis Toolbar Button */}
               {hasAiKey && onScanNote && (
                 <button
                   type="button"
                   onClick={onScanNote}
                   className="w-9 h-9 rounded-lg bg-[var(--fab-bg)] hover:bg-[var(--fab-bg-hover)] text-[var(--fab-text)] border border-[var(--fab-border)] flex items-center justify-center transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 min-h-[36px]"
-                  title={activeLang === 'DE' ? 'Cask & Spirit Assistent: Flasche scannen' : 'Cask & Spirit Assistant: Scan bottle'}
-                  aria-label={activeLang === 'DE' ? 'Flasche scannen' : 'Scan bottle'}
+                  title={activeLang === 'DE' ? 'KI-Analyse' : 'AI Analysis'}
+                  aria-label={activeLang === 'DE' ? 'KI-Analyse' : 'AI Analysis'}
                 >
                   <Sparkles size={16} className="text-[var(--fab-text)]" />
                 </button>

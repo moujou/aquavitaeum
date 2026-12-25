@@ -13,8 +13,7 @@ describe('Modular OO Tasting Card Sections', () => {
   const sampleSpirit = MOCK_SPIRITS[0];
 
   describe('TastingHeaderSection', () => {
-    it('renders distillery badge, title, subtitle and spirit type with gear actions menu', () => {
-      const deleteFn = vi.fn();
+    it('renders a clean title banner with spirit type, title and subtitle (no action chrome)', () => {
       const mockT = (key: string) => key;
 
       render(
@@ -23,7 +22,6 @@ describe('Modular OO Tasting Card Sections', () => {
             spirit={sampleSpirit}
             displayName="Laphroaig 10"
             subtitleLocation="Islay, Scotland"
-            onDelete={deleteFn}
             t={mockT}
           />
         </LanguageProvider>
@@ -32,10 +30,7 @@ describe('Modular OO Tasting Card Sections', () => {
       expect(screen.getByText('Single Malt Scotch')).toBeInTheDocument();
       expect(screen.getByText('Laphroaig 10')).toBeInTheDocument();
       expect(screen.getByText('Islay, Scotland')).toBeInTheDocument();
-
-      // Check gear menu button
-      const gearBtn = screen.getByRole('button', { name: /note actions|notiz-aktionen|card actions|karten-aktionen|cardactionstitle/i });
-      expect(gearBtn).toBeDefined();
+      expect(screen.queryByRole('button')).toBeNull();
     });
   });
 
@@ -195,24 +190,44 @@ describe('Modular OO Tasting Card Sections', () => {
       expect(cardElement?.className).not.toContain('animate-fade-in-up');
     });
 
-    it('handles delete flow via gear menu and confirm modal', async () => {
+    it('opens the note speed-dial menu and handles delete via confirm modal', async () => {
       const deleteFn = vi.fn();
+      const newNoteFn = vi.fn();
       render(
         <LanguageProvider>
           <TastingCard
             initialSpirit={sampleSpirit}
             onDelete={deleteFn}
+            onNewNote={newNoteFn}
           />
         </LanguageProvider>
       );
 
-      const gearBtn = screen.getByRole('button', { name: /note actions|notiz-aktionen|card actions|karten-aktionen/i });
-      fireEvent.click(gearBtn);
+      // No action chrome inside the note itself: actions live in the speed-dial FAB
+      const [trigger] = screen.getAllByRole('button', { name: /Note Actions|Notiz-Aktionen/i });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-      const deleteMenuItem = screen.getByRole('button', { name: /delete|löschen/i });
-      fireEvent.click(deleteMenuItem);
+      expect(screen.getByRole('menuitem', { name: /^(New Note|Neue Notiz)$/i })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /^(Export|Exportieren)$/i })).toBeInTheDocument();
 
-      expect(screen.getByRole('button', { name: /^Delete$|^Löschen$/i })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('menuitem', { name: /^(Delete|Löschen)$/i }));
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('creates a new note from the speed-dial menu', () => {
+      const newNoteFn = vi.fn();
+      render(
+        <LanguageProvider>
+          <TastingCard initialSpirit={sampleSpirit} onNewNote={newNoteFn} />
+        </LanguageProvider>
+      );
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Note Actions|Notiz-Aktionen/i })[0]);
+      fireEvent.click(screen.getByRole('menuitem', { name: /^(New Note|Neue Notiz)$/i }));
+      expect(newNoteFn).toHaveBeenCalledTimes(1);
     });
 
     it('shows subtle corner auto-save indicator on edit and triggers a single "Note saved" toast on unmount', () => {

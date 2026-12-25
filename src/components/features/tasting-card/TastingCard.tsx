@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Sparkles, Plus, Download, Trash2 } from 'lucide-react';
 import { Spirit } from '@/types/spirit.types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -11,7 +12,9 @@ import { useTastingCardForm } from '@/hooks/useTastingCardForm';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToastActions } from '@/context/ToastContext';
 import { useAiAssistantConfig } from '@/hooks/useAiAssistantConfig';
+import { exportSingleSpiritFile } from '@/lib/backup/backup-io';
 import { cn } from '@/lib/utils';
+import { SpeedDialFab, type SpeedDialItem } from '@/components/ui/SpeedDialFab';
 import { TastingHeaderSection } from './sections/TastingHeaderSection';
 import { TastingMetadataSection } from './sections/TastingMetadataSection';
 import { TastingFlavorSection } from './sections/TastingFlavorSection';
@@ -22,10 +25,21 @@ interface TastingCardProps {
   initialSpirit?: Spirit;
   onSave?: (spirit: Spirit) => void;
   onDelete?: (id: string) => void;
+  /** Creates a new tasting note (offered in the note's speed-dial action menu). */
+  onNewNote?: () => void;
+  /** Mobile only: mirrors the scroll-hiding bottom bar visibility for the action FAB. */
+  isFabVisible?: boolean;
   className?: string;
 }
 
-function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: TastingCardProps) {
+function TastingCardComponent({
+  initialSpirit,
+  onSave,
+  onDelete,
+  onNewNote,
+  isFabVisible = true,
+  className,
+}: TastingCardProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToastActions();
   const {
@@ -36,7 +50,6 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
     displayName,
     subtitleLocation,
     update,
-    importSpirit,
     applyScanResult,
     confirmDelete,
   } = useTastingCardForm(initialSpirit, onSave, onDelete);
@@ -73,6 +86,39 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
     };
   }, []);
 
+  const speedDialItems: SpeedDialItem[] = [
+    ...(onNewNote
+      ? [{ id: 'new-note', label: t('newNote'), icon: <Plus size={18} />, onClick: onNewNote }]
+      : []),
+    ...(hasAiKey
+      ? [
+          {
+            id: 'ai-analysis',
+            label: t('aiAssistantTitle'),
+            icon: <Sparkles size={18} />,
+            onClick: () => setIsHeaderScanModalOpen(true),
+          },
+        ]
+      : []),
+    {
+      id: 'export-note',
+      label: t('exportSingleNote'),
+      icon: <Download size={18} />,
+      onClick: () => exportSingleSpiritFile(spirit),
+    },
+    ...(onDelete
+      ? [
+          {
+            id: 'delete-note',
+            label: t('deleteTastingNote'),
+            icon: <Trash2 size={18} />,
+            onClick: () => setShowDeleteModal(true),
+            destructive: true,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className={cn('parchment rounded-xl overflow-hidden animate-fade-in shadow-md', className)}>
       
@@ -82,9 +128,6 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
         saved={saved}
         displayName={displayName}
         subtitleLocation={subtitleLocation}
-        onDelete={onDelete ? () => setShowDeleteModal(true) : undefined}
-        onImportSpirit={importSpirit}
-        onScanSpirit={() => setIsHeaderScanModalOpen(true)}
         t={t}
       />
 
@@ -99,11 +142,11 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
                 type="button"
                 onClick={() => setIsHeaderScanModalOpen(true)}
                 className="px-3 py-1.5 rounded-lg bg-[var(--wood-selection)] text-white hover:bg-[var(--wood-dark)] border border-[var(--wood-selection)] shadow-xs text-xs font-display font-bold tracking-wide transition-all flex items-center gap-1.5 cursor-pointer h-[34px] active:scale-95"
-                title={language === 'DE' ? 'Cask & Spirit Assistent: Flasche analysieren' : 'Cask & Spirit Assistant: Analyze bottle'}
-                aria-label={language === 'DE' ? 'Flasche neu analysieren' : 'Re-analyze Bottle'}
+                title={t('aiAssistantTitle')}
+                aria-label={t('aiAssistantTitle')}
               >
                 <Sparkles size={14} className="text-white" />
-                <span>{language === 'DE' ? 'Flasche analysieren' : 'Analyze Bottle'}</span>
+                <span>{t('aiAssistantTitle')}</span>
               </button>
             )}
           </div>
@@ -189,6 +232,27 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
           );
         }}
       />
+
+      {/* Note action speed dial (replaces the page-level + FAB inside a tasting note) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <SpeedDialFab
+              variant="mobile"
+              visible={isFabVisible}
+              items={speedDialItems}
+              triggerLabel={t('cardActionsTitle')}
+              closeLabel={t('close')}
+            />
+            <SpeedDialFab
+              variant="desktop"
+              items={speedDialItems}
+              triggerLabel={t('cardActionsTitle')}
+              closeLabel={t('close')}
+            />
+          </>,
+          document.body
+        )}
     </div>
   );
 }

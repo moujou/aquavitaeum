@@ -88,10 +88,10 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /KI-Analyse|AI Analysis/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i }));
+    fireEvent.click(screen.getByRole('button', { name: /KI-Analyse|AI Analysis/i }));
     expect(handleScan).toHaveBeenCalledOnce();
   });
 
@@ -106,7 +106,7 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.queryByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /KI-Analyse|AI Analysis/i })).toBeNull();
     expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeInTheDocument();
   });
 
@@ -242,4 +242,40 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       expect(onDeleteSpirit).toHaveBeenCalledWith('spirit-1');
     });
   });
+
+  it.each(['grid', 'list'] as const)(
+    'offers a desktop hover Delete quick-action on tasting notes in %s layout',
+    async (layout) => {
+      const onDeleteSpirit = vi.fn().mockResolvedValue(undefined);
+      render(
+        <LanguageProvider>
+          <JournalLandingPage
+            journal={MOCK_JOURNAL}
+            spirits={[MOCK_SPIRIT_1]}
+            layout={layout}
+            isLoading={false}
+            onSelectSpirit={vi.fn()}
+            onNewNote={vi.fn()}
+            onDeleteSpirit={onDeleteSpirit}
+          />
+        </LanguageProvider>
+      );
+
+      // Delete asks for confirmation before deleting
+      fireEvent.click(screen.getByRole('button', { name: /^(Löschen|Delete): Uigeadail$/i }));
+      expect(onDeleteSpirit).not.toHaveBeenCalled();
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Uigeadail');
+
+      const confirmBtn = screen
+        .getAllByRole('button', { name: /löschen|delete/i })
+        .find((btn) => dialog.contains(btn));
+      expect(confirmBtn).toBeDefined();
+      fireEvent.click(confirmBtn!);
+
+      await waitFor(() => {
+        expect(onDeleteSpirit).toHaveBeenCalledWith('spirit-1');
+      });
+    }
+  );
 });

@@ -21,7 +21,6 @@ import AppLoader from '@/components/ui/AppLoader';
 import AppHeader from '@/components/features/navigation/AppHeader';
 import MobileBottomNav from '@/components/features/navigation/MobileBottomNav';
 import { DesktopFabLayer } from '@/components/features/navigation/DesktopFabLayer';
-import { NoteEmptyState } from '@/components/features/journals/landing/NoteEmptyState';
 
 const VIEW_SCROLL_CLASS =
   'flex-1 overflow-y-auto bg-[var(--pub-bg)] max-lg:pt-[calc(4.5rem+env(safe-area-inset-top,0px))] lg:pt-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0';
@@ -115,10 +114,35 @@ export default function Home() {
     return () => window.cancelAnimationFrame(frame);
   }, [activeJournalMissing, nav]);
 
+  // Keep a single canonical empty state: if journal-detail has no notes left (e.g. after delete or remote sync), return to journal-landing
+  const detailJournalEmpty =
+    nav.activeView === 'journal-detail' && !isLoadingSpirits && spirits.length === 0;
+
+  useEffect(() => {
+    if (!detailJournalEmpty) return;
+    const frame = window.requestAnimationFrame(() => {
+      nav.handleReplaceWithLanding();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [detailJournalEmpty, nav]);
+
+  const handleDeleteFromDetail = useCallback(
+    async (id: string) => {
+      await handleDelete(id);
+      nav.handleReplaceWithLanding();
+    },
+    [handleDelete, nav]
+  );
+
   const activeJournal = useMemo(
     () => journals.find((j) => j.id === nav.activeJournalId),
     [journals, nav.activeJournalId]
   );
+
+  const handleCreateAndOpenNote = useCallback(() => {
+    void handleNewNote();
+    nav.handleOpenNewNoteDetail();
+  }, [handleNewNote, nav]);
 
   const handlePrimaryDesktopCreate = useCallback(() => {
     if (nav.activeView === 'aroma-catalog') {
@@ -126,11 +150,9 @@ export default function Home() {
     } else if (nav.activeView === 'overview') {
       setIsCreateJournalModalOpen(true);
     } else if (nav.activeView === 'journal-landing') {
-      void handleNewNote().then(() => nav.handleOpenNewNoteDetail());
-    } else {
-      void handleNewNote();
+      handleCreateAndOpenNote();
     }
-  }, [nav, handleNewNote]);
+  }, [nav.activeView, handleCreateAndOpenNote]);
 
   if (nav.activeView === 'loading') {
     return <AppLoader />;
@@ -242,13 +264,11 @@ export default function Home() {
                   isLoading={isLoadingSpirits}
                   onSelectModeChange={setIsSelectModeActive}
                   onSelectSpirit={nav.handleSelectSpirit}
-                  onNewNote={() => {
-                    void handleNewNote().then(() => nav.handleOpenNewNoteDetail());
-                  }}
+                  onNewNote={handleCreateAndOpenNote}
                   onNewNoteFromScan={async (result, uploadedImage, mode) => {
-                    const id = await handleNewNoteFromScan(result, uploadedImage, mode);
-                    if (id) nav.handleOpenNewNoteDetail(id);
-                    return id;
+                    const createPromise = handleNewNoteFromScan(result, uploadedImage, mode);
+                    nav.handleOpenNewNoteDetail();
+                    return createPromise;
                   }}
                   onDeleteSpirit={handleDelete}
                 />
@@ -256,10 +276,8 @@ export default function Home() {
             )
           ) : (
             <div id="tasting-card-scroll" className={VIEW_SCROLL_CLASS}>
-              {isLoadingSpirits && spirits.length === 0 ? (
+              {isLoadingSpirits || spirits.length === 0 ? (
                 <AppLoader />
-              ) : spirits.length === 0 ? (
-                <NoteEmptyState onNewNote={handleNewNote} />
               ) : (
                 <div className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-8">
                   <ErrorBoundary>
@@ -267,7 +285,11 @@ export default function Home() {
                       key={activeSpirit.id}
                       initialSpirit={activeSpirit}
                       onSave={handleSave}
-                      onDelete={handleDelete}
+                      onDelete={handleDeleteFromDetail}
+                      onNewNote={() => {
+                        void handleNewNote();
+                      }}
+                      isFabVisible={isBottomBarVisible}
                     />
                   </ErrorBoundary>
                 </div>

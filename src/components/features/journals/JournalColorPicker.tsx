@@ -33,17 +33,16 @@ export function JournalColorPicker({
               onClick={() => onChange(palette.key)}
               title={colorName}
               aria-label={colorName}
-              style={{ backgroundColor: palette.hex }}
               className={cn(
                 'w-8 h-8 rounded-full border transition-all duration-200 cursor-pointer flex items-center justify-center relative select-none shrink-0 shadow-xs',
-                palette.foilBorder,
+                palette.bg,
                 isSelected
-                  ? 'ring-2 ring-[var(--brass-accent)] scale-110 shadow-md border-amber-300'
+                  ? 'ring-2 ring-[var(--brass-accent)] scale-110 shadow-md border-[var(--brass-accent)]'
                   : 'hover:scale-105 opacity-90 hover:opacity-100 border-black/30',
               )}
             >
               {isSelected && (
-                <Check className="w-4 h-4 text-amber-200 stroke-[3] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+                <Check className="w-4 h-4 text-[var(--fab-text)] stroke-[3] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
               )}
             </button>
           );

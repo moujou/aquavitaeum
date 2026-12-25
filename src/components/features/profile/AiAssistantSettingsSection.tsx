@@ -143,7 +143,7 @@ export function AiAssistantSettingsSection() {
           </div>
           <div className="min-w-0">
             <p className="font-display text-sm sm:text-base font-semibold text-[var(--foreground)]">
-              {language === 'DE' ? 'Cask & Spirit Assistent' : 'Cask & Spirit Assistant'}
+              {t('aiAssistantTitle')}
             </p>
             <p className="font-body text-xs text-[var(--sepia-muted)] mt-0.5">
               {language === 'DE'

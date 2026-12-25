@@ -170,27 +170,6 @@ export function useTastingCardForm(
     pendingSpiritRef.current = null;
   }, [onDelete]);
 
-  const importSpirit = useCallback(
-    (imported: Spirit) => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      const prev = spiritRef.current;
-      const merged: Spirit = {
-        ...imported,
-        id: prev.id,
-        journalId: prev.journalId,
-        updatedAt: new Date().toISOString(),
-      };
-      spiritRef.current = merged;
-      setSpirit(merged);
-      onSave?.(merged);
-      setSaved(true);
-      pendingSpiritRef.current = null;
-    },
-    [onSave]
-  );
-
   const applyScanResult = useCallback(
     (result: SpiritAnalysisResult, uploadedImage?: string, mode: SpiritApplyMode = 'facts-only') => {
       for (const { tag, dimension } of extractScanSuggestedTags(result, mode)) {
@@ -220,7 +199,6 @@ export function useTastingCardForm(
     subtitleLocation,
     update,
     updateProfile,
-    importSpirit,
     applyScanResult,
     handleSave,
     handleReset,

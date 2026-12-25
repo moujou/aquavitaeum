@@ -61,16 +61,18 @@ export function DesktopFabLayer({
           </button>
         )}
 
-        <button
-          key="desktop-fab-plus"
-          type="button"
-          onClick={onPrimaryCreate}
-          className="pointer-events-auto absolute bottom-10 right-4 xl:-right-10 2xl:-right-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[var(--shadow-fab)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
-          title={createLabel}
-          aria-label={createLabel}
-        >
-          <Plus size={28} strokeWidth={2.5} />
-        </button>
+        {activeView !== 'journal-detail' && (
+          <button
+            key="desktop-fab-plus"
+            type="button"
+            onClick={onPrimaryCreate}
+            className="pointer-events-auto absolute bottom-10 right-4 xl:-right-10 2xl:-right-16 w-16 h-16 rounded-full bg-[var(--fab-bg)] text-[var(--fab-text)] shadow-[var(--shadow-fab)] flex items-center justify-center cursor-pointer hover:scale-108 active:scale-95 transition-[transform,background-color,box-shadow] duration-200 hover:bg-[var(--fab-bg-hover)]"
+            title={createLabel}
+            aria-label={createLabel}
+          >
+            <Plus size={28} strokeWidth={2.5} />
+          </button>
+        )}
       </div>
     </div>
   );

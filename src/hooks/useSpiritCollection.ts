@@ -22,6 +22,7 @@ import { STORAGE_KEYS } from '@/lib/storage-keys';
 
 export function useSpiritCollection(activeJournalId: string | null) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pendingNewSpirit, setPendingNewSpirit] = useState<Spirit | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<SpiritType | 'All'>('All');
   const [refreshTick, setRefreshTick] = useState(0);
@@ -42,16 +43,30 @@ export function useSpiritCollection(activeJournalId: string | null) {
   // Listen to remote sync completions (useful when tests or external actors trigger events)
   useEffect(() => {
     const bump = () => setRefreshTick((t) => t + 1);
+    const onRemoteSync = () => {
+      setPendingNewSpirit(null);
+      setRefreshTick((t) => t + 1);
+    };
     window.addEventListener(DATA_MUTATED_EVENT, bump);
-    window.addEventListener(REMOTE_SYNC_COMPLETED_EVENT, bump);
+    window.addEventListener(REMOTE_SYNC_COMPLETED_EVENT, onRemoteSync);
     return () => {
       window.removeEventListener(DATA_MUTATED_EVENT, bump);
-      window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, bump);
+      window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, onRemoteSync);
     };
   }, []);
 
-  const effectiveSpirits = useMemo(() => liveSpirits ?? [], [liveSpirits]);
-  const isLoading = activeJournalId !== null && liveSpirits === undefined;
+  const effectiveSpirits = useMemo(() => {
+    const list = liveSpirits ?? [];
+    if (
+      pendingNewSpirit &&
+      pendingNewSpirit.journalId === activeJournalId &&
+      !list.some((s) => s.id === pendingNewSpirit.id)
+    ) {
+      return [pendingNewSpirit, ...list];
+    }
+    return list;
+  }, [liveSpirits, pendingNewSpirit, activeJournalId]);
+  const isLoading = activeJournalId !== null && liveSpirits === undefined && !pendingNewSpirit;
 
   // Derive effective selectedId cleanly without redundant setState loops
   const resolvedSelectedId = useMemo(() => {
@@ -117,17 +132,25 @@ export function useSpiritCollection(activeJournalId: string | null) {
   }, []);
 
   const handleNewNote = useCallback(async () => {
-    if (!activeJournalId) return;
+    if (!activeJournalId) return null;
     const blank = createBlankSpirit(activeJournalId);
+    // Synchronously expose the new spirit so React batches selection + view switch into a single flicker-free render
+    setPendingNewSpirit(blank);
+    setSelectedId(blank.id);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(STORAGE_KEYS.activeSpiritId, blank.id);
+    }
     try {
       await db.spirits.add(blank);
-      setSelectedId(blank.id);
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(STORAGE_KEYS.activeSpiritId, blank.id);
-      }
       notifyDataMutated();
+      setTimeout(() => {
+        setPendingNewSpirit((prev) => (prev?.id === blank.id ? null : prev));
+      }, 250);
+      return blank.id;
     } catch (err) {
+      setPendingNewSpirit((prev) => (prev?.id === blank.id ? null : prev));
       console.error('Aqua Vitaeum: Failed to create new note.', err);
+      return null;
     }
   }, [activeJournalId]);
 
@@ -153,6 +176,7 @@ export function useSpiritCollection(activeJournalId: string | null) {
   const handleDelete = useCallback(
     async (id: string) => {
       try {
+        setPendingNewSpirit((prev) => (prev?.id === id ? null : prev));
         await deleteSpiritTransactional(id);
         const remaining = effectiveSpirits.filter((s) => s.id !== id);
         if (resolvedSelectedId === id) {
@@ -192,15 +216,22 @@ export function useSpiritCollection(activeJournalId: string | null) {
         isNewNote: true,
       });
 
+      // Synchronously expose the scanned spirit so the transition into TastingCard never flashes the overview list
+      setPendingNewSpirit(newSpirit);
+      setSelectedId(newSpirit.id);
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(STORAGE_KEYS.activeSpiritId, newSpirit.id);
+      }
+
       try {
         await db.spirits.add(newSpirit);
-        setSelectedId(newSpirit.id);
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem(STORAGE_KEYS.activeSpiritId, newSpirit.id);
-        }
         notifyDataMutated();
+        setTimeout(() => {
+          setPendingNewSpirit((prev) => (prev?.id === newSpirit.id ? null : prev));
+        }, 250);
         return newSpirit.id;
       } catch (err) {
+        setPendingNewSpirit((prev) => (prev?.id === newSpirit.id ? null : prev));
         console.error('Aqua Vitaeum: Failed to create new note from scan.', err);
         return null;
       }

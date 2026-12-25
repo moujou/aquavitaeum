@@ -216,7 +216,7 @@ export function SpiritScanModal({
               id="spirit-scan-modal-title"
               className="font-display font-bold text-base sm:text-xl tracking-wide text-white drop-shadow-xs truncate"
             >
-              {language === 'DE' ? 'Cask & Spirit Assistent' : 'Cask & Spirit Assistant'}
+              {language === 'DE' ? 'KI-Analyse' : 'AI Analysis'}
             </h2>
           </div>
 
@@ -298,8 +298,8 @@ export function SpiritScanModal({
                 </p>
                 <p className="font-body text-xs sm:text-sm text-[var(--sepia-muted)] leading-relaxed">
                   {language === 'DE'
-                    ? 'Der Cask & Spirit Assistent ermittelt Destillerie, ABV, Fässer und Aromenprofile.'
-                    : 'The Cask & Spirit Assistant is identifying distillery, ABV, casks, and aroma profiles.'}
+                    ? 'Die KI-Analyse ermittelt Destillerie, ABV, Fässer und Aromenprofile.'
+                    : 'AI Analysis is identifying distillery, ABV, casks, and aroma profiles.'}
                 </p>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useSyncExternalStore, startTransition } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import type { AppView, ReturnableAppView } from '@/types/navigation.types';
 import { useHistoryNavigation } from '@/hooks/useHistoryNavigation';
 import { STORAGE_KEYS } from '@/lib/storage-keys';
@@ -210,6 +210,17 @@ export function useAppNavigation({
     }
   }, [activeJournalId, handleGoToOverview, pushView, setActiveView]);
 
+  const handleReplaceWithLanding = useCallback(() => {
+    if (activeJournalId) {
+      setActiveView('journal-landing');
+      replaceView('journal-landing', { journalId: activeJournalId });
+    } else {
+      setActiveJournalId(null);
+      setActiveView('overview');
+      replaceView('overview', { journalId: null });
+    }
+  }, [activeJournalId, replaceView, setActiveView]);
+
   const handleSelectSpirit = useCallback(
     (spiritId: string) => {
       selectSpirit(spiritId);
@@ -232,10 +243,8 @@ export function useAppNavigation({
 
   const handleOpenNewNoteDetail = useCallback(
     (spiritId?: string) => {
-      startTransition(() => {
-        setActiveView('journal-detail');
-        pushView('journal-detail', { journalId: activeJournalId, spiritId });
-      });
+      setActiveView('journal-detail');
+      pushView('journal-detail', { journalId: activeJournalId, spiritId });
     },
     [activeJournalId, pushView, setActiveView]
   );
@@ -287,6 +296,7 @@ export function useAppNavigation({
     handleGoToOverview,
     handleSelectJournal,
     handleBackToLanding,
+    handleReplaceWithLanding,
     handleSelectSpirit,
     handleNavigateToSpirit,
     handleOpenNewNoteDetail,

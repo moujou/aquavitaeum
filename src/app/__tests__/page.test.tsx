@@ -21,6 +21,7 @@ vi.mock('@/lib/db', () => {
         toArray: vi.fn().mockResolvedValue([]),
         clear: vi.fn().mockResolvedValue(null),
         bulkPut: vi.fn().mockResolvedValue(null),
+        add: vi.fn().mockResolvedValue(undefined),
         put: vi.fn(),
         delete: vi.fn(),
       },
@@ -96,8 +97,8 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     fireEvent.click(journalCard);
 
     // Landing page shows NoteEmptyState with i18n text (t('cellarEmptyTitle'))
-    const emptyStateTitle = await screen.findByText('Your Cellar is Empty');
-    expect(emptyStateTitle).toBeDefined();
+    const emptyStateTitle = await screen.findByText('This Journal is Empty');
+    expect(emptyStateTitle).toBeInTheDocument();
   });
 
   it('renders New Note desktop FAB in journal-landing view', async () => {
@@ -159,7 +160,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     // 1. Click journal → journal-landing (NoteEmptyState visible with 0 spirits)
     const journalCard = await screen.findByText('My Journal');
     fireEvent.click(journalCard);
-    expect(await screen.findByText('Your Cellar is Empty')).toBeDefined();
+    expect(await screen.findByText('This Journal is Empty')).toBeInTheDocument();
 
     // 2. Open Profile via the Profile icon/tab
     const profileBtns = await screen.findAllByTitle(/You/i);
@@ -170,8 +171,39 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     fireEvent.click(profileBtns[0]);
 
     // 4. Must return to journal-landing (not profile): Language settings are gone.
-    //    NoteEmptyState ('Your Cellar is Empty') reappears on landing with 0 spirits.
+    //    NoteEmptyState ('This Journal is Empty') reappears on landing with 0 spirits.
     expect(screen.queryByText('Language')).toBeNull();
-    expect(await screen.findByText('Your Cellar is Empty')).toBeDefined();
+    expect(await screen.findByText('This Journal is Empty')).toBeInTheDocument();
+  });
+
+  it('redirects empty journal-detail back to journal-landing so only one canonical empty state exists', async () => {
+    localStorage.setItem('aqua-vitaeum-welcome-completed', 'true');
+    localStorage.setItem('aqua_gemini_api_key', 'AIzaTestKey12345');
+    sessionStorage.setItem('aqua-vitaeum-active-view', 'journal-detail');
+    sessionStorage.setItem('aqua-vitaeum-active-journal', 'journal-1');
+
+    renderWithProviders(<Home />);
+
+    // Automatically returns to journal-landing showing both the journal header and the single NoteEmptyState with AI Analysis button
+    expect(await screen.findByText('My Journal')).toBeInTheDocument();
+    expect(await screen.findByText('This Journal is Empty')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /AI Analysis|KI-Analyse/i }).length).toBeGreaterThan(0);
+  });
+
+  it('switches synchronously from empty journal-landing to TastingCard on New Note click without flashing overview', async () => {
+    localStorage.setItem('aqua-vitaeum-welcome-completed', 'true');
+
+    renderWithProviders(<Home />);
+
+    const journalCard = await screen.findByText('My Journal');
+    fireEvent.click(journalCard);
+    expect(await screen.findByText('This Journal is Empty')).toBeInTheDocument();
+
+    // Clicking "New Note" in NoteEmptyState transitions synchronously in the same render frame directly into TastingCard
+    const [emptyStateNewNoteBtn] = screen.getAllByRole('button', { name: /New Note|Neue Notiz/i });
+    fireEvent.click(emptyStateNewNoteBtn);
+
+    expect(screen.queryByText('This Journal is Empty')).toBeNull();
+    expect(screen.getByText('Untitled Spirit Note')).toBeInTheDocument();
   });
 });
