@@ -232,8 +232,8 @@ describe('JournalsOverview Component', () => {
     fireEvent.click(sortBtn);
 
     // Select Name (A–Z) / Name (A–Z)
-    const azOption = screen.getByRole('option', { name: /A–Z|A-Z|Alphabetisch/i });
-    expect(azOption).toBeDefined();
+    const azOption = screen.getByRole('menuitemradio', { name: /A–Z|A-Z|Alphabetisch/i });
+    expect(azOption).toBeInTheDocument();
     fireEvent.click(azOption);
 
     // Books should still be rendered correctly

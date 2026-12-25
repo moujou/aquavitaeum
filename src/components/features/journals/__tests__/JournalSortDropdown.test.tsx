@@ -26,8 +26,8 @@ describe('JournalSortDropdown Component', () => {
     fireEvent.click(trigger);
 
     // Listbox should be visible
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-    const options = screen.getAllByRole('option');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    const options = screen.getAllByRole('menuitemradio');
     expect(options.length).toBe(5);
   });
 
@@ -42,12 +42,12 @@ describe('JournalSortDropdown Component', () => {
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     fireEvent.click(trigger);
 
-    const ratingOption = screen.getByRole('option', { name: /Rating|Bewertung/i });
+    const ratingOption = screen.getByRole('menuitemradio', { name: /Rating|Bewertung/i });
     fireEvent.click(ratingOption);
 
     expect(onChange).toHaveBeenCalledWith('rating');
     // Dropdown should be closed
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('closes dropdown when clicking outside or pressing Escape', () => {
@@ -60,16 +60,16 @@ describe('JournalSortDropdown Component', () => {
 
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
 
     // Press Escape
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
 
     // Open again and click outside
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByTestId('outside'));
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

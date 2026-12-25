@@ -44,9 +44,9 @@ describe('NoteSortDropdown Component', () => {
 
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });
