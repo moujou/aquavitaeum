@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  useMemo,
+} from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -12,19 +20,23 @@ export interface ToastItem {
   type: ToastType;
 }
 
-interface ToastContextValue {
-  activeToast: ToastItem | null;
+interface ToastActionsValue {
   showToast: (message: string, type?: ToastType, durationMs?: number) => void;
   dismissToast: () => void;
 }
 
-const NOOP_TOAST_CONTEXT: ToastContextValue = {
-  activeToast: null,
+interface ToastContextValue extends ToastActionsValue {
+  activeToast: ToastItem | null;
+}
+
+const NOOP_TOAST_ACTIONS: ToastActionsValue = {
   showToast: () => {},
   dismissToast: () => {},
 };
 
-const ToastContext = createContext<ToastContextValue>(NOOP_TOAST_CONTEXT);
+// Split Actions (stable reference) vs State so callers of `useToastActions()` never re-render when toasts open/close
+const ToastActionsContext = createContext<ToastActionsValue>(NOOP_TOAST_ACTIONS);
+const ToastStateContext = createContext<ToastItem | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [activeToast, setActiveToast] = useState<ToastItem | null>(null);
@@ -81,41 +93,57 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     };
   }, [clearTimers]);
 
+  const actionsValue = useMemo<ToastActionsValue>(
+    () => ({ showToast, dismissToast }),
+    [showToast, dismissToast]
+  );
+
   return (
-    <ToastContext.Provider value={{ activeToast, showToast, dismissToast }}>
-      {children}
-      {activeToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="app-toast-viewport"
-          className="fixed bottom-20 lg:bottom-8 left-1/2 -translate-x-1/2 z-[1200] pointer-events-none px-4 w-full max-w-md flex justify-center"
-        >
+    <ToastActionsContext.Provider value={actionsValue}>
+      <ToastStateContext.Provider value={activeToast}>
+        {children}
+        {activeToast && (
           <div
-            key={activeToast.id}
-            onClick={dismissToast}
-            data-testid="app-toast-pill"
-            className={cn(
-              'pointer-events-auto cursor-pointer select-none rounded-full px-4.5 py-2.5 border flex items-center gap-2.5 text-xs sm:text-sm font-body font-semibold max-w-full',
-              isClosing ? 'animate-toast-out' : 'animate-toast-in',
-              activeToast.type === 'error'
-                ? 'bg-red-700 border-red-400/50 text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
-                : 'bg-[var(--fab-bg)] border-[var(--fab-border)] text-[var(--fab-text)] shadow-[0_12px_32px_rgba(0,0,0,0.42),0_4px_14px_rgba(35,115,71,0.35)]'
-            )}
+            role="status"
+            aria-live="polite"
+            data-testid="app-toast-viewport"
+            className="fixed bottom-20 lg:bottom-8 left-1/2 -translate-x-1/2 z-[1200] pointer-events-none px-4 w-full max-w-md flex justify-center"
           >
-            {activeToast.type === 'error' ? (
-              <AlertCircle size={16} className="text-white shrink-0" />
-            ) : (
-              <CheckCircle2 size={16} className="text-[var(--fab-text)] shrink-0" />
-            )}
-            <span className="truncate">{activeToast.message}</span>
+            <button
+              type="button"
+              key={activeToast.id}
+              onClick={dismissToast}
+              data-testid="app-toast-pill"
+              aria-label={activeToast.message}
+              className={cn(
+                'pointer-events-auto cursor-pointer select-none rounded-full px-4.5 py-2.5 border flex items-center gap-2.5 text-xs sm:text-sm font-body font-semibold max-w-full',
+                isClosing ? 'animate-toast-out' : 'animate-toast-in',
+                activeToast.type === 'error'
+                  ? 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)] shadow-[var(--shadow-toast-err)]'
+                  : 'bg-[var(--fab-bg)] border-[var(--fab-border)] text-[var(--fab-text)] shadow-[var(--shadow-toast)]'
+              )}
+            >
+              {activeToast.type === 'error' ? (
+                <AlertCircle size={16} className="text-white shrink-0" />
+              ) : (
+                <CheckCircle2 size={16} className="text-[var(--fab-text)] shrink-0" />
+              )}
+              <span className="truncate">{activeToast.message}</span>
+            </button>
           </div>
-        </div>
-      )}
-    </ToastContext.Provider>
+        )}
+      </ToastStateContext.Provider>
+    </ToastActionsContext.Provider>
   );
 }
 
+/** Stable toast actions only — does NOT re-render consumers when toast visibility changes. */
+export function useToastActions(): ToastActionsValue {
+  return useContext(ToastActionsContext);
+}
+
 export function useToast(): ToastContextValue {
-  return useContext(ToastContext);
+  const actions = useContext(ToastActionsContext);
+  const activeToast = useContext(ToastStateContext);
+  return useMemo(() => ({ ...actions, activeToast }), [actions, activeToast]);
 }

@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { OverviewLayout, JournalShelfLayout } from '@/hooks/useLayoutPreference';
 import { AromaIcon } from '@/components/ui/AromaIcon';
+import type { NavigableAppView } from '@/types/navigation.types';
 
-export type ActiveAppView = 'welcome' | 'overview' | 'journal-landing' | 'journal-detail' | 'aroma-catalog' | 'profile';
+export type ActiveAppView = NavigableAppView;
 
 interface MobileBottomNavProps {
   activeView: ActiveAppView;

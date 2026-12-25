@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { GoogleDriveSyncSection } from '../GoogleDriveSyncSection';
@@ -30,7 +29,7 @@ describe('GoogleDriveSyncSection', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Google Drive Sync')).toBeDefined();
+    expect(screen.getByText('Google Drive Sync')).toBeInTheDocument();
     const connectBtn = screen.getByRole('button', { name: /Sync with Google Drive|Google Drive/i });
     expect(connectBtn).toBeDefined();
 

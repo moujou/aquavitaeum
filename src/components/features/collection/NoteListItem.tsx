@@ -7,7 +7,7 @@ import { Spirit, SPIRIT_COLOUR_HEX, SpiritColour } from '@/types/spirit.types';
 import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
-import { getActiveFlavorCategories } from '@/data/spirit-flavor-taxonomy';
+import { getActiveFlavorCategories } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { translateCharacteristic, translateColour } from '@/lib/i18n/translations';
 import { formatSpiritCardSpecs, scoreToStars } from '@/lib/spirit-utils';
 import { SommelierScoreMedallion } from '@/components/ui/SommelierScoreMedallion';

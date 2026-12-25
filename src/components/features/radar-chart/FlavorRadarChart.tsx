@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useMemo, useId } from 'react';
 import {
   RadarChart,
   Radar,
@@ -8,34 +8,47 @@ import {
   PolarAngleAxis,
   PolarRadiusAxis,
   ResponsiveContainer,
+  Customized,
 } from 'recharts';
-import { FlavorProfile, CustomFlavorDescriptor } from '@/types/spirit.types';
+import { Compass, PieChart } from 'lucide-react';
+import type { FlavorProfile } from '@/types/spirit.types';
 import { useLanguage } from '@/context/LanguageContext';
 import { t as translate } from '@/lib/i18n/translations';
+import { useFlavorTaxonomy } from '@/hooks/useFlavorTaxonomy';
 import {
-  SPIRIT_FLAVOR_TAXONOMY,
-  RADAR_DIMENSION_COLORS,
-  getEffectiveFlavorTaxonomy,
-  getDescriptorsByRadarDimension,
-  getDescriptorsByCategory,
-  translateFlavorTag,
-  getCategoryByDescriptorId,
-} from '@/data/spirit-flavor-taxonomy';
-import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import {
-  WhiskyAromaWheel,
-  SensoryFilterMode,
-  HoveredAromaNode,
-  computeActiveCategoriesData,
-  SommelierCategoryLegendAndInspector,
-  isTouchOrMobileViewport,
-} from './WhiskyAromaWheel';
-import { Compass, PieChart } from 'lucide-react';
+  useAromaPinState,
+  useIsMobileViewport,
+  type SensoryFilterMode,
+} from '@/hooks/useAromaPinState';
 import { cn } from '@/lib/utils';
-import { Customized } from 'recharts';
+import {
+  CANONICAL_RADAR_CATEGORIES,
+  getDynamicRadarCategories,
+  computeRadarDimensionScore,
+  getPrecisionRoundedPolygonPath,
+  buildRadarChartData,
+} from './radar-scoring';
+import { computeActiveCategoriesData, mergeSensoryProfile } from './wheel-data';
+import { SommelierCategoryLegendAndInspector } from './SommelierCategoryLegend';
+import { RadarAxisTick } from './RadarAxisTick';
+import {
+  ActiveSensoryShape,
+  RadarHubMedallion,
+  RadarGradientDefs,
+} from './ActiveSensoryShape';
+import { WhiskyAromaWheel } from './WhiskyAromaWheel';
+import { DynamicProfileSliders } from './DynamicProfileSliders';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// Re-export all public scoring helpers & sliders so callers/tests remain 100% compatible
+export {
+  CANONICAL_RADAR_CATEGORIES,
+  getDynamicRadarCategories,
+  computeRadarDimensionScore,
+  getPrecisionRoundedPolygonPath,
+  DynamicProfileSliders,
+};
+
+// ─── Types & Stable Defaults ──────────────────────────────────────────────────
 
 export type VisualizerViewMode = 'wheel' | 'radar';
 
@@ -50,502 +63,104 @@ interface FlavorRadarChartProps {
   className?: string;
 }
 
-interface DynamicProfileSlidersProps {
-  title: string;
-  type: 'nose' | 'taste';
-  activeTags: string[];
-  tagIntensities: Record<string, number>;
-  onIntensityChange: (tagName: string, value: number) => void;
-  className?: string;
-}
+const EMPTY_TAGS: string[] = [];
+const EMPTY_INTENSITIES: Record<string, number> = {};
 
-// ─── 9 Canonical Taxonomy Radar Dimensions (Natural Clockwise Sensory Sequence) ───
-
-export const CANONICAL_RADAR_CATEGORIES = [
-  { key: 'fruity' as keyof FlavorProfile,   taxonomyId: 'fruchtig',   labelEn: 'Fruity, Tropical & Citrus', labelDe: 'Früchte, Tropisch & Zitrus', shortEn: 'Fruit', shortDe: 'Früchte', emoji: '🍌', color: '#E11D48' },
-  { key: 'winey' as keyof FlavorProfile,    taxonomyId: 'weinartig',  labelEn: 'Dried Fruit & Wine',    labelDe: 'Trockenobst & Wein',     shortEn: 'Dried Fruit & Wine', shortDe: 'Trockenobst & Wein', emoji: '🍇', color: '#881337' },
-  { key: 'cereal' as keyof FlavorProfile,   taxonomyId: 'suesse',     labelEn: 'Sweet, Malt & Grain',   labelDe: 'Süß & Getreide',        shortEn: 'Sweetness', shortDe: 'Süße', emoji: '🍯', color: '#D97706' },
-  { key: 'woody' as keyof FlavorProfile,    taxonomyId: 'holzig',     labelEn: 'Oak & Wood',            labelDe: 'Eichenholz & Fass',     shortEn: 'Wood & Oak', shortDe: 'Holz & Fass', emoji: '🪵', color: '#854D0E' },
-  { key: 'spicy' as keyof FlavorProfile,    taxonomyId: 'wuerzig',    labelEn: 'Spices & Pepper',       labelDe: 'Würzig & Pfeffrig',     shortEn: 'Spices', shortDe: 'Gewürze', emoji: '🌶️', color: '#EA580C' },
-  { key: 'floral' as keyof FlavorProfile,   taxonomyId: 'pflanzlich', labelEn: 'Herbal & Green',        labelDe: 'Kräuter, Laub & Grasig', shortEn: 'Herbal', shortDe: 'Kräuter', emoji: '🌿', color: '#16A34A' },
-  { key: 'sulphury' as keyof FlavorProfile, taxonomyId: 'maritim',   labelEn: 'Maritime & Mineral',    labelDe: 'Maritim & Mineralisch', shortEn: 'Maritime', shortDe: 'Maritim', emoji: '🌊', color: '#0284C7' },
-  { key: 'peaty' as keyof FlavorProfile,    taxonomyId: 'torf',       labelEn: 'Peat & Smoke',          labelDe: 'Torf & Rauch',          shortEn: 'Peat & Smoke', shortDe: 'Torf & Rauch', emoji: '🔥', color: '#DC2626' },
-  { key: 'feinty' as keyof FlavorProfile,   taxonomyId: 'feinty',     labelEn: 'Leather, Meaty & Feinty', labelDe: 'Leder, Fleischig & Wachs', shortEn: 'Leather & Wax', shortDe: 'Leder & Wachs', emoji: '🐂', color: '#A16207' },
+const SENSORY_FILTER_OPTIONS = [
+  {
+    mode: 'both' as const,
+    labelKey: 'sensoryFilter_all' as const,
+    activeDotClass: null,
+    inactiveDotClass: null,
+  },
+  {
+    mode: 'nose' as const,
+    labelKey: 'sensoryFilter_nose' as const,
+    activeDotClass:
+      'bg-[var(--sensory-nose)] shadow-[0_0_6px_var(--sensory-nose)] ring-1 ring-white/60',
+    inactiveDotClass: 'bg-[var(--sensory-nose)]/60',
+  },
+  {
+    mode: 'taste' as const,
+    labelKey: 'sensoryFilter_taste' as const,
+    activeDotClass:
+      'bg-[var(--sensory-taste)] shadow-[0_0_6px_var(--sensory-taste)] ring-1 ring-white/60',
+    inactiveDotClass: 'bg-[var(--sensory-taste)]/60',
+  },
 ] as const;
-
-function formatShortRadarLabel(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.length <= 18) return trimmed;
-  return `${trimmed.slice(0, 16).trim()}…`;
-}
-
-export function getDynamicRadarCategories() {
-  const effective = getEffectiveFlavorTaxonomy();
-  const canonicalOrder = new Map<string, number>(
-    CANONICAL_RADAR_CATEGORIES.map((c, idx) => [c.taxonomyId, idx])
-  );
-
-  const ordered = [...effective].sort((a, b) => {
-    const idxA = canonicalOrder.get(a.id) ?? 999;
-    const idxB = canonicalOrder.get(b.id) ?? 999;
-    return idxA - idxB;
-  });
-
-  return ordered.map((cat) => {
-    const canonical = CANONICAL_RADAR_CATEGORIES.find((c) => c.taxonomyId === cat.id);
-    const origDefault = SPIRIT_FLAVOR_TAXONOMY.find((c) => c.id === cat.id);
-    const wasRenamed =
-      !origDefault ||
-      cat.name.DE !== origDefault.name.DE ||
-      cat.name.EN !== origDefault.name.EN;
-
-    return {
-      key: cat.radarDimension,
-      taxonomyId: cat.id,
-      labelEn: cat.name.EN,
-      labelDe: cat.name.DE,
-      shortEn: !wasRenamed && canonical ? canonical.shortEn : formatShortRadarLabel(cat.name.EN),
-      shortDe: !wasRenamed && canonical ? canonical.shortDe : formatShortRadarLabel(cat.name.DE),
-      emoji: cat.emoji !== undefined ? cat.emoji : (canonical?.emoji || ''),
-      color: cat.color || canonical?.color || RADAR_DIMENSION_COLORS[cat.radarDimension] || '#C59B27',
-    };
-  });
-}
-
-// Helper to compute radar dimension score from active tag intensities using arithmetic average (Summe / Anzahl)
-export function computeRadarDimensionScore(
-  dimKey: keyof FlavorProfile,
-  activeTags: string[],
-  tagIntensities: Record<string, number>,
-  taxonomyId?: string,
-  customFlavors?: CustomFlavorDescriptor[]
-): number {
-  const dimDescriptors = taxonomyId
-    ? getDescriptorsByCategory(taxonomyId, customFlavors)
-    : getDescriptorsByRadarDimension(dimKey, customFlavors);
-  const activeForDim = dimDescriptors.filter((d) => isTagSelected(d, activeTags));
-
-  // Find any active tags that map to this category/dimension via getCategoryByDescriptorId
-  const matchedDescriptorTags = new Set<string>();
-  activeForDim.forEach((d) => {
-    activeTags.forEach((t) => {
-      if (
-        t.toLowerCase() === d.id.toLowerCase() ||
-        t.toLowerCase() === d.name.EN.toLowerCase() ||
-        t.toLowerCase() === d.name.DE.toLowerCase() ||
-        (d.aliases && d.aliases.some((a) => a.toLowerCase() === t.toLowerCase()))
-      ) {
-        matchedDescriptorTags.add(t.toLowerCase());
-      }
-    });
-  });
-
-  const additionalUnmatchedForDim = activeTags.filter((t) => {
-    if (matchedDescriptorTags.has(t.toLowerCase())) return false;
-    const cat = getCategoryByDescriptorId(t, customFlavors);
-    if (cat) {
-      if (taxonomyId && cat.id === taxonomyId) return true;
-      if (
-        !taxonomyId &&
-        (cat.radarDimension === dimKey ||
-          (dimKey === 'cereal' && cat.id === 'suesse') ||
-          (dimKey === 'woody' && cat.id === 'holzig'))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  });
-
-  if (activeForDim.length === 0 && additionalUnmatchedForDim.length === 0) {
-    return 0;
-  }
-
-  const scores: number[] = [];
-
-  activeForDim.forEach((d) => {
-    const tagName = d.name.EN;
-    const deName = d.name.DE;
-    const matchedTag = activeTags.find(
-      (t) =>
-        t.toLowerCase() === d.id.toLowerCase() ||
-        t.toLowerCase() === d.name.EN.toLowerCase() ||
-        t.toLowerCase() === d.name.DE.toLowerCase() ||
-        (d.aliases && d.aliases.some((a) => a.toLowerCase() === t.toLowerCase()))
-    );
-
-    const val =
-      (matchedTag ? tagIntensities[matchedTag] : undefined) ??
-      tagIntensities[tagName] ??
-      tagIntensities[deName] ??
-      tagIntensities[d.id] ??
-      5;
-    scores.push(val);
-  });
-
-  additionalUnmatchedForDim.forEach((t) => {
-    scores.push(tagIntensities[t] ?? 5);
-  });
-
-  const sum = scores.reduce((a, b) => a + b, 0);
-  const avg = sum / scores.length;
-  return Number(avg.toFixed(1));
-}
-
-// Calculate straight linear polygon path with precision-rounded vertex corners (Fillet Radius) for 100% data fidelity & center 0-anchors
-export function getPrecisionRoundedPolygonPath(
-  points: { x: number; y: number }[],
-  radius = 5
-): string {
-  const n = points.length;
-  if (n < 3) {
-    if (n === 2) return `M ${points[0].x},${points[0].y} L ${points[1].x},${points[1].y}`;
-    return '';
-  }
-
-  let path = '';
-
-  for (let i = 0; i < n; i++) {
-    const prev = points[(i - 1 + n) % n];
-    const curr = points[i];
-    const next = points[(i + 1) % n];
-
-    const dPrev = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-    const dNext = Math.hypot(next.x - curr.x, next.y - curr.y);
-
-    // If consecutive points are both at center (d < 0.5), connect directly without fillet
-    if (dPrev < 0.5 || dNext < 0.5) {
-      if (i === 0) path += `M ${curr.x.toFixed(2)},${curr.y.toFixed(2)}`;
-      else path += ` L ${curr.x.toFixed(2)},${curr.y.toFixed(2)}`;
-      continue;
-    }
-
-    // Constrain corner radius so it never exceeds 1/3 of the shortest adjacent edge
-    const r = Math.min(radius, dPrev / 3, dNext / 3);
-
-    // Incoming tangent point along the straight edge
-    const inX = curr.x - ((curr.x - prev.x) / dPrev) * r;
-    const inY = curr.y - ((curr.y - prev.y) / dPrev) * r;
-
-    // Outgoing tangent point along the straight edge
-    const outX = curr.x + ((next.x - curr.x) / dNext) * r;
-    const outY = curr.y + ((next.y - curr.y) / dNext) * r;
-
-    if (i === 0) {
-      path += `M ${inX.toFixed(2)},${inY.toFixed(2)}`;
-    } else {
-      path += ` L ${inX.toFixed(2)},${inY.toFixed(2)}`;
-    }
-
-    path += ` Q ${curr.x.toFixed(2)},${curr.y.toFixed(2)} ${outX.toFixed(2)},${outY.toFixed(2)}`;
-  }
-
-  return path + ' Z';
-}
-
-interface SensoryRadarPoint {
-  x: number;
-  y: number;
-  value?: number;
-  cx?: number;
-  cy?: number;
-  angle?: number;
-  payload?: {
-    taxonomyId?: string;
-    dimension?: string;
-    [key: string]: unknown;
-  };
-}
-
-interface ActiveSensoryShapeProps {
-  points?: SensoryRadarPoint[];
-  stroke?: string;
-  fill?: string;
-  fillOpacity?: number;
-  activeCategoryId?: string | null;
-  sensoryType?: 'nose' | 'taste';
-}
-
-// State-of-the-Art Sensory Shape: True 9-Axis Center-Anchored Polygon + Jewel Glass Nodes + Precision Pills
-function ActiveSensoryShape({
-  points = [],
-  stroke,
-  fill,
-  fillOpacity,
-  activeCategoryId,
-  sensoryType,
-}: ActiveSensoryShapeProps) {
-  if (!points || !points.length) return null;
-
-  // Check if at least one dimension has a score > 0
-  const hasActiveData = points.some((p) => p && typeof p.value === 'number' && p.value > 0);
-  if (!hasActiveData) return null;
-
-  // Use full 9 points with 0-scores anchored at center (cx, cy)
-  const polyPath = getPrecisionRoundedPolygonPath(points, 5);
-  const isFocusMode = Boolean(activeCategoryId);
-  const gradientFill = sensoryType === 'nose' ? 'url(#radarNoseGrad)' : sensoryType === 'taste' ? 'url(#radarTasteGrad)' : fill;
-
-  const activePoints = points.filter((p) => p && typeof p.value === 'number' && p.value > 0);
-
-  return (
-    <g className="pointer-events-none transition-all duration-300">
-      {/* 1. Full 9-Axis Polygon dipping to center (0) for inactive dimensions */}
-      <path
-        d={polyPath}
-        fill={gradientFill}
-        fillOpacity={isFocusMode ? 0.08 : (fillOpacity ?? 0.85)}
-        stroke={stroke}
-        strokeWidth={isFocusMode ? 1.8 : 3.2}
-        strokeOpacity={isFocusMode ? 0.25 : 1}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        className="transition-all duration-300 drop-shadow-md"
-      />
-
-      {/* 2. Jewel Glass Vertex Nodes ONLY on active points (> 0) */}
-      {activePoints.map((pt, idx) => {
-        const isPointActive = pt.payload?.taxonomyId === activeCategoryId;
-
-        return (
-          <g key={`node-${idx}`} className="transition-all duration-300">
-            {/* Pulsing Double Breathing Halo Ring for active category point */}
-            {isPointActive && (
-              <>
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={16}
-                  fill="none"
-                  stroke="var(--brass-accent)"
-                  strokeWidth={1.8}
-                  opacity={0.65}
-                  strokeDasharray="3,3"
-                  className="animate-spin-slow"
-                />
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={11}
-                  fill="none"
-                  stroke="var(--brass-accent)"
-                  strokeWidth={2}
-                  opacity={0.9}
-                  className="animate-pulse"
-                />
-              </>
-            )}
-
-            {/* Jewel Glass Node */}
-            <circle
-              cx={pt.x}
-              cy={pt.y}
-              r={isPointActive ? 7.5 : 5}
-              fill={isPointActive ? 'var(--brass-accent)' : stroke}
-              stroke="#FFFFFF"
-              strokeWidth={isPointActive ? 2.5 : 1.8}
-              opacity={isFocusMode && !isPointActive ? 0.15 : 1}
-              className="drop-shadow-sm transition-all duration-300"
-            />
-
-            {/* Specular White Highlight inside node */}
-            <circle
-              cx={pt.x - (isPointActive ? 2 : 1.2)}
-              cy={pt.y - (isPointActive ? 2 : 1.2)}
-              r={isPointActive ? 2.2 : 1.4}
-              fill="#FFFFFF"
-              opacity={isFocusMode && !isPointActive ? 0.15 : 0.85}
-              className="transition-all duration-300"
-            />
-
-            {/* Score Value Pill for active point (Single Note Score or Average Ø Score) */}
-            {isPointActive && (
-              <g className="drop-shadow-md">
-                <rect
-                  x={pt.x - 22}
-                  y={pt.y - 26}
-                  width={44}
-                  height={20}
-                  rx={10}
-                  fill="var(--pub-bg-panel)"
-                  stroke="var(--brass-accent)"
-                  strokeWidth={2}
-                />
-                <text
-                  x={pt.x}
-                  y={pt.y - 15.5}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize="10"
-                  fontWeight="900"
-                  fontFamily="'Inter', system-ui, sans-serif"
-                  fill="var(--brass-accent)"
-                  className="tabular-nums select-none tracking-tight"
-                >
-                  Ø {pt.value}
-                </text>
-              </g>
-            )}
-          </g>
-        );
-      })}
-    </g>
-  );
-}
 
 // ─── Main Component: Visualizer Toolbar + Dual Chart Engine ────────────────────
 
 export function FlavorRadarChart({
-  noseFlavorTags = [],
-  tasteFlavorTags = [],
-  noseTagIntensities = {},
-  tasteTagIntensities = {},
+  noseFlavorTags = EMPTY_TAGS,
+  tasteFlavorTags = EMPTY_TAGS,
+  noseTagIntensities = EMPTY_INTENSITIES,
+  tasteTagIntensities = EMPTY_INTENSITIES,
   onSelectTag,
   className,
 }: FlavorRadarChartProps) {
   const { language } = useLanguage();
+  const taxonomy = useFlavorTaxonomy();
   const [viewMode, setViewMode] = useState<VisualizerViewMode>('radar');
   const [sensoryMode, setSensoryMode] = useState<SensoryFilterMode>('both');
-  const [isMobile, setIsMobile] = useState<boolean>(false);
+  const isMobile = useIsMobileViewport();
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(isTouchOrMobileViewport());
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const noseGradId = `radar-nose-grad-${uid}`;
+  const tasteGradId = `radar-taste-grad-${uid}`;
+  const hubGradId = `radar-hub-grad-${uid}`;
 
-  const [pinnedNode, setPinnedNode] = useState<HoveredAromaNode | null>(null);
-  const [hoveredNode, rawSetHoveredNode] = useState<HoveredAromaNode | null>(null);
-  const setHoveredNode = (node: HoveredAromaNode | null) => {
-    if (node !== null && isTouchOrMobileViewport()) return;
-    rawSetHoveredNode(node);
-  };
-  const activeNode = hoveredNode || pinnedNode;
+  const {
+    pinnedNode,
+    hoveredNode,
+    activeNode,
+    togglePin,
+    setHoveredNode,
+    clearSelection,
+  } = useAromaPinState();
 
-  const togglePin = (node: HoveredAromaNode, e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setPinnedNode((prev) => {
-      if (!prev) return node;
+  const { activeTags, tagIntensities } = useMemo(
+    () =>
+      mergeSensoryProfile(
+        sensoryMode,
+        noseFlavorTags,
+        tasteFlavorTags,
+        noseTagIntensities,
+        tasteTagIntensities
+      ),
+    [sensoryMode, noseFlavorTags, tasteFlavorTags, noseTagIntensities, tasteTagIntensities]
+  );
 
-      // 1. If clicking the same category that is currently active (whether at category or descriptor level), toggle OFF
-      if (node.type === 'category') {
-        if (prev.categoryId === node.categoryId) {
-          setHoveredNode(null);
-          return null;
-        }
-        return node;
-      }
+  const activeCategoriesData = useMemo(
+    () => computeActiveCategoriesData(activeTags, tagIntensities, undefined, taxonomy),
+    [activeTags, tagIntensities, taxonomy]
+  );
 
-      // 2. If clicking a descriptor that is already selected, toggle back to category level
-      if (node.type === 'descriptor') {
-        if (prev.type === 'descriptor' && prev.tagName === node.tagName && prev.categoryId === node.categoryId) {
-          setHoveredNode(null);
-          return {
-            type: 'category',
-            categoryId: node.categoryId,
-            categoryName: node.categoryName,
-            categoryEmoji: node.categoryEmoji,
-            score: node.score,
-            color: node.color,
-          };
-        }
-        return node;
-      }
+  // Memoized dynamic Radar categories & chart data keyed on tags, intensities, taxonomy & language
+  const dynamicRadarCategories = useMemo(
+    () => getDynamicRadarCategories(taxonomy),
+    [taxonomy]
+  );
 
-      // 3. Fallback matching
-      if (
-        prev.type === node.type &&
-        prev.categoryId === node.categoryId &&
-        prev.tagName === node.tagName
-      ) {
-        setHoveredNode(null);
-        return null;
-      }
-      return node;
-    });
-  };
-
-  const clearSelection = () => {
-    setPinnedNode(null);
-    setHoveredNode(null);
-  };
-
-  const activeTags = React.useMemo(() => {
-    if (sensoryMode === 'nose') return noseFlavorTags;
-    if (sensoryMode === 'taste') return tasteFlavorTags;
-    return Array.from(new Set([...noseFlavorTags, ...tasteFlavorTags]));
-  }, [sensoryMode, noseFlavorTags, tasteFlavorTags]);
-
-  const tagIntensities = React.useMemo(() => {
-    const combined: Record<string, number> = {};
-    if (sensoryMode === 'nose' || sensoryMode === 'both') {
-      Object.assign(combined, noseTagIntensities);
-    }
-    if (sensoryMode === 'taste' || sensoryMode === 'both') {
-      Object.entries(tasteTagIntensities).forEach(([k, v]) => {
-        combined[k] = Math.max(combined[k] ?? 0, v);
-      });
-    }
-    return combined;
-  }, [sensoryMode, noseTagIntensities, tasteTagIntensities]);
-
-  const activeCategoriesData = React.useMemo(() => {
-    return computeActiveCategoriesData(activeTags, tagIntensities);
-  }, [activeTags, tagIntensities]);
-
-  // Chart data for dynamic Radar categories (3 to 12 categories)
-  const dynamicRadarCategories = getDynamicRadarCategories();
-  const chartData = dynamicRadarCategories.map(({ key, taxonomyId, labelEn, labelDe, shortEn, shortDe, emoji, color }) => {
-    const noseScore = computeRadarDimensionScore(key, noseFlavorTags, noseTagIntensities, taxonomyId);
-    const tasteScore = computeRadarDimensionScore(key, tasteFlavorTags, tasteTagIntensities, taxonomyId);
-
-    const dimDescriptors = getDescriptorsByCategory(taxonomyId);
-    
-    const activeNoseNotes = dimDescriptors
-      .filter((d) => isTagSelected(d, noseFlavorTags))
-      .map((d) => {
-        const name = d.name[language] ?? d.name.EN;
-        const intensity =
-          noseTagIntensities[d.name.EN] ??
-          noseTagIntensities[d.name.DE] ??
-          noseTagIntensities[d.id] ??
-          5;
-        return { id: d.id, name, intensity, sensoryType: 'nose' as const };
-      });
-
-    const activeTasteNotes = dimDescriptors
-      .filter((d) => isTagSelected(d, tasteFlavorTags))
-      .map((d) => {
-        const name = d.name[language] ?? d.name.EN;
-        const intensity =
-          tasteTagIntensities[d.name.EN] ??
-          tasteTagIntensities[d.name.DE] ??
-          tasteTagIntensities[d.id] ??
-          5;
-        return { id: d.id, name, intensity, sensoryType: 'taste' as const };
-      });
-
-    const activeNoseDesc = activeNoseNotes.map((d) => d.name);
-    const activeTasteDesc = activeTasteNotes.map((d) => d.name);
-
-    return {
-      dimensionKey: key,
-      taxonomyId,
-      dimension: language === 'DE' ? labelDe : labelEn,
-      shortDimension: language === 'DE' ? shortDe : shortEn,
-      emoji,
-      color,
-      Nose: noseScore,
-      Taste: tasteScore,
-      activeNoseTags: activeNoseDesc,
-      activeTasteTags: activeTasteDesc,
-      activeNoseNotes,
-      activeTasteNotes,
-    };
-  });
+  const chartData = useMemo(
+    () =>
+      buildRadarChartData(
+        dynamicRadarCategories,
+        noseFlavorTags,
+        tasteFlavorTags,
+        noseTagIntensities,
+        tasteTagIntensities,
+        language
+      ),
+    [
+      dynamicRadarCategories,
+      noseFlavorTags,
+      tasteFlavorTags,
+      noseTagIntensities,
+      tasteTagIntensities,
+      language,
+    ]
+  );
 
   const noseLegend = language === 'DE' ? 'Nase' : 'Nose';
   const tasteLegend = language === 'DE' ? 'Geschmack' : 'Taste';
@@ -601,69 +216,35 @@ export function FlavorRadarChart({
       {/* ─── 2. Centered 3-Way Sensory Filter (Beide | Nase | Geschmack) ─── */}
       <div className="pt-3 pb-1 px-3 flex items-center justify-center">
         <div className="inline-flex rounded-full p-1 bg-[var(--pub-bg-alt)]/80 border border-[var(--parchment-border)] gap-1 select-none items-center shadow-2xs">
-          <button
-            type="button"
-            onClick={() => {
-              clearSelection();
-              setSensoryMode('both');
-            }}
-            className={cn(
-              'flex items-center justify-center px-3.5 py-1 rounded-full font-display font-bold text-xs tracking-wide transition-all duration-150 cursor-pointer min-h-[28px]',
-              sensoryMode === 'both'
-                ? 'bg-[var(--wood-selection)] text-white shadow-xs'
-                : 'text-[var(--sepia-muted)] hover:text-[var(--foreground)] hover:bg-[var(--pub-bg-panel)]'
-            )}
-          >
-            {translate('sensoryFilter_all', language)}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              clearSelection();
-              setSensoryMode('nose');
-            }}
-            className={cn(
-              'flex items-center gap-1.5 px-3.5 py-1 rounded-full font-display font-bold text-xs tracking-wide transition-all duration-150 cursor-pointer min-h-[28px]',
-              sensoryMode === 'nose'
-                ? 'bg-[var(--wood-selection)] text-white shadow-xs'
-                : 'text-[var(--sepia-muted)] hover:text-[var(--foreground)] hover:bg-[var(--pub-bg-panel)]'
-            )}
-          >
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0 transition-all',
-                sensoryMode === 'nose'
-                  ? 'bg-[var(--sensory-nose)] shadow-[0_0_6px_var(--sensory-nose)] ring-1 ring-white/60'
-                  : 'bg-[var(--sensory-nose)]/60'
-              )}
-            />
-            <span>{translate('sensoryFilter_nose', language)}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              clearSelection();
-              setSensoryMode('taste');
-            }}
-            className={cn(
-              'flex items-center gap-1.5 px-3.5 py-1 rounded-full font-display font-bold text-xs tracking-wide transition-all duration-150 cursor-pointer min-h-[28px]',
-              sensoryMode === 'taste'
-                ? 'bg-[var(--wood-selection)] text-white shadow-xs'
-                : 'text-[var(--sepia-muted)] hover:text-[var(--foreground)] hover:bg-[var(--pub-bg-panel)]'
-            )}
-          >
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0 transition-all',
-                sensoryMode === 'taste'
-                  ? 'bg-[var(--sensory-taste)] shadow-[0_0_6px_var(--sensory-taste)] ring-1 ring-white/60'
-                  : 'bg-[var(--sensory-taste)]/60'
-              )}
-            />
-            <span>{translate('sensoryFilter_taste', language)}</span>
-          </button>
+          {SENSORY_FILTER_OPTIONS.map(({ mode, labelKey, activeDotClass, inactiveDotClass }) => {
+            const isActiveMode = sensoryMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => {
+                  clearSelection();
+                  setSensoryMode(mode);
+                }}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full font-display font-bold text-xs tracking-wide transition-all duration-150 cursor-pointer min-h-[28px]',
+                  isActiveMode
+                    ? 'bg-[var(--wood-selection)] text-white shadow-xs'
+                    : 'text-[var(--sepia-muted)] hover:text-[var(--foreground)] hover:bg-[var(--pub-bg-panel)]'
+                )}
+              >
+                {activeDotClass && (
+                  <span
+                    className={cn(
+                      'w-2 h-2 rounded-full shrink-0 transition-all',
+                      isActiveMode ? activeDotClass : inactiveDotClass
+                    )}
+                  />
+                )}
+                <span>{translate(labelKey, language)}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -698,123 +279,26 @@ export function FlavorRadarChart({
                   }
                   style={{ outline: 'none' }}
                 >
-                  <defs>
-                    {/* 1. Scottish Amber Radial Mesh Gradient for Nose */}
-                    <radialGradient id="radarNoseGrad" cx="50%" cy="50%" r="65%">
-                      <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.45" />
-                      <stop offset="55%" stopColor="#D97706" stopOpacity="0.30" />
-                      <stop offset="100%" stopColor="#B45309" stopOpacity="0.14" />
-                    </radialGradient>
+                  <RadarGradientDefs
+                    noseGradId={noseGradId}
+                    tasteGradId={tasteGradId}
+                    hubGradId={hubGradId}
+                  />
 
-                    {/* 2. Sea Teal Radial Mesh Gradient for Taste */}
-                    <radialGradient id="radarTasteGrad" cx="50%" cy="50%" r="65%">
-                      <stop offset="0%" stopColor="#14B8A6" stopOpacity="0.45" />
-                      <stop offset="55%" stopColor="#0D9488" stopOpacity="0.30" />
-                      <stop offset="100%" stopColor="#0F766E" stopOpacity="0.14" />
-                    </radialGradient>
-
-                    {/* 3. Center Astrolabe Medallion Radial Gradient */}
-                    <radialGradient id="radarHubGrad" cx="45%" cy="40%" r="60%">
-                      <stop offset="0%" stopColor="var(--parchment-bg)" />
-                      <stop offset="75%" stopColor="var(--parchment-bg-alt)" />
-                      <stop offset="100%" stopColor="var(--parchment-border)" />
-                    </radialGradient>
-                  </defs>
-
-                  <PolarGrid stroke="var(--parchment-border)" strokeOpacity={activeNode ? 0.3 : 0.8} strokeWidth={1.2} />
+                  <PolarGrid
+                    stroke="var(--parchment-border)"
+                    strokeOpacity={activeNode ? 0.3 : 0.8}
+                    strokeWidth={1.2}
+                  />
                   <PolarAngleAxis
                     dataKey="shortDimension"
-                    tick={({
-                      payload,
-                      x: rawX,
-                      y: rawY,
-                      cx: rawCx,
-                      cy: rawCy,
-                    }: {
-                      payload?: { value?: unknown };
-                      x?: string | number;
-                      y?: string | number;
-                      cx?: number;
-                      cy?: number;
-                    } = {}) => {
-                      const displayVal = String(payload?.value ?? '');
-                      const item = chartData.find(
-                        (d) => d.shortDimension === displayVal || d.dimension === displayVal
-                      );
-                      const isSelected = activeNode?.categoryId === item?.taxonomyId;
-                      const isActive =
-                        sensoryMode === 'both'
-                          ? (item?.Nose ?? 0) > 0 || (item?.Taste ?? 0) > 0
-                          : sensoryMode === 'nose'
-                          ? (item?.Nose ?? 0) > 0
-                          : (item?.Taste ?? 0) > 0;
-
-                      const x = Number(rawX ?? 0);
-                      const y = Number(rawY ?? 0);
-                      const cx = rawCx ?? 0;
-                      const cy = rawCy ?? 0;
-
-                      const dx = x - cx;
-                      const dy = y - cy;
-                      const len = Math.hypot(dx, dy) || 1;
-                      const ux = dx / len;
-                      const uy = dy / len;
-
-                      // Push text outward along the radial spoke vector by 4px
-                      const offsetX = ux * 4;
-                      const offsetY = uy * 4;
-
-                      // Determine optimal text-anchor so text expands away from the chart center
-                      let anchor: 'start' | 'middle' | 'end' = 'middle';
-                      if (ux > 0.25) anchor = 'start';
-                      else if (ux < -0.25) anchor = 'end';
-
-                      // Vertical baseline adjustment
-                      let baseline: 'auto' | 'middle' | 'hanging' = 'middle';
-                      if (uy < -0.25) baseline = 'auto'; // Top pole: text sits above point
-                      else if (uy > 0.25) baseline = 'hanging'; // Bottom pole: text hangs below point
-
-                      return (
-                        <g
-                          transform={`translate(${x + offsetX},${y + offsetY})`}
-                          className="pointer-events-none select-none transition-all duration-200"
-                        >
-
-                          {/* Mobile: Category Emoji or Short Text Fallback if No Icon */}
-                          <g className="sm:hidden">
-                            <text
-                              x={0}
-                              y={item?.emoji ? 4 : 0}
-                              textAnchor={item?.emoji ? 'middle' : anchor}
-                              dominantBaseline={item?.emoji ? 'central' : baseline}
-                              fontSize={item?.emoji ? (isSelected ? '24' : isActive ? '20' : '16') : '10'}
-                              fontWeight={item?.emoji ? undefined : '700'}
-                              fill={item?.emoji ? undefined : (isSelected ? 'var(--brass-accent)' : isActive ? 'var(--foreground)' : 'var(--sepia-muted)')}
-                              opacity={isSelected ? 1 : activeNode ? 0.15 : isActive ? 0.95 : 0.35}
-                              className="select-none transition-all duration-200"
-                            >
-                              {item?.emoji || displayVal.slice(0, 10)}
-                            </text>
-                          </g>
-
-                          {/* Tablet & Desktop (>= sm): Crisp Typography Label */}
-                          <text
-                            x={0}
-                            y={0}
-                            textAnchor={anchor}
-                            dominantBaseline={baseline}
-                            fill={isSelected ? 'var(--brass-accent)' : isActive ? 'var(--foreground)' : 'var(--sepia-muted)'}
-                            opacity={isSelected ? 1 : activeNode ? 0.15 : isActive ? 1 : 0.35}
-                            fontSize={isSelected ? '13' : isActive ? '12' : '10.5'}
-                            fontFamily="'Inter', system-ui, sans-serif"
-                            fontWeight={isSelected ? '900' : isActive ? '800' : '500'}
-                            className="hidden sm:block select-none transition-all duration-200"
-                          >
-                            {displayVal}
-                          </text>
-                        </g>
-                      );
-                    }}
+                    tick={
+                      <RadarAxisTick
+                        chartData={chartData}
+                        activeCategoryId={activeNode?.categoryId ?? null}
+                        sensoryMode={sensoryMode}
+                      />
+                    }
                   />
                   <PolarRadiusAxis
                     angle={30}
@@ -829,9 +313,16 @@ export function FlavorRadarChart({
                       name={noseLegend}
                       dataKey="Nose"
                       stroke="var(--sensory-nose)"
-                      fill="url(#radarNoseGrad)"
+                      fill={`url(#${noseGradId})`}
                       fillOpacity={activeNode ? 0.08 : 0.85}
-                      shape={<ActiveSensoryShape activeCategoryId={activeNode?.categoryId} sensoryType="nose" />}
+                      shape={
+                        <ActiveSensoryShape
+                          activeCategoryId={activeNode?.categoryId}
+                          sensoryType="nose"
+                          noseGradId={noseGradId}
+                          tasteGradId={tasteGradId}
+                        />
+                      }
                       isAnimationActive={false}
                     />
                   )}
@@ -841,72 +332,21 @@ export function FlavorRadarChart({
                       name={tasteLegend}
                       dataKey="Taste"
                       stroke="var(--sensory-taste)"
-                      fill="url(#radarTasteGrad)"
+                      fill={`url(#${tasteGradId})`}
                       fillOpacity={activeNode ? 0.08 : 0.85}
-                      shape={<ActiveSensoryShape activeCategoryId={activeNode?.categoryId} sensoryType="taste" />}
+                      shape={
+                        <ActiveSensoryShape
+                          activeCategoryId={activeNode?.categoryId}
+                          sensoryType="taste"
+                          noseGradId={noseGradId}
+                          tasteGradId={tasteGradId}
+                        />
+                      }
                       isAnimationActive={false}
                     />
                   )}
 
-                  {/* ─── Center Astrolabe Medallion ─── */}
-                  <Customized
-                    component={({ cx, cy }: { cx?: number; cy?: number }) => {
-                      if (typeof cx !== 'number' || typeof cy !== 'number') return null;
-                      return (
-                        <g className="pointer-events-none select-none transition-all duration-300">
-                          {/* Outer subtle brass ring */}
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={24}
-                            fill="none"
-                            stroke="var(--brass-accent)"
-                            strokeWidth={1}
-                            strokeDasharray="2,2"
-                            opacity={0.5}
-                          />
-                          {/* Center Parchment Medallion */}
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={18}
-                            fill="url(#radarHubGrad)"
-                            stroke="var(--parchment-border)"
-                            strokeWidth={1.6}
-                            className="drop-shadow-sm"
-                          />
-                          {/* Compass Crosshairs */}
-                          <line
-                            x1={cx - 9}
-                            y1={cy}
-                            x2={cx + 9}
-                            y2={cy}
-                            stroke="var(--brass-accent)"
-                            strokeWidth={1}
-                            opacity={0.7}
-                          />
-                          <line
-                            x1={cx}
-                            y1={cy - 9}
-                            x2={cx}
-                            y2={cy + 9}
-                            stroke="var(--brass-accent)"
-                            strokeWidth={1}
-                            opacity={0.7}
-                          />
-                          {/* Center Brass Jewel Dot */}
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={2.8}
-                            fill="var(--brass-accent)"
-                            stroke="var(--parchment-bg)"
-                            strokeWidth={0.8}
-                          />
-                        </g>
-                      );
-                    }}
-                  />
+                  <Customized component={RadarHubMedallion} hubGradId={hubGradId} />
                 </RadarChart>
               </ResponsiveContainer>
             </div>
@@ -924,140 +364,6 @@ export function FlavorRadarChart({
             />
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Component 2: Category-Grouped Dynamic Profile Sliders for Active Tags ─────
-
-export function DynamicProfileSliders({
-  title,
-  type,
-  activeTags,
-  tagIntensities,
-  onIntensityChange,
-  className,
-}: DynamicProfileSlidersProps) {
-  const { language } = useLanguage();
-  const isNose = type === 'nose';
-  const accentClass = isNose ? 'accent-[var(--sensory-nose)]' : 'accent-[var(--sensory-taste)]';
-  const valueColorClass = isNose ? 'text-[var(--sensory-nose)] font-black' : 'text-[var(--sensory-taste)] font-black';
-
-  if (activeTags.length === 0) {
-    return (
-      <div className={cn('flex flex-col gap-2 w-full', className)}>
-        <div className="flex items-center justify-between border-b border-[var(--parchment-border)]/50 pb-1">
-          <SectionHeader>{title}</SectionHeader>
-        </div>
-        <p className="text-xs text-[var(--sepia-light)] italic py-3 text-center border border-dashed border-[var(--parchment-border)]/40 rounded-sm">
-          {language === 'DE'
-            ? `Wähle oben Aromen für ${isNose ? 'Nase' : 'Geschmack'} aus, um Intensitäts-Regler hinzuzufügen.`
-            : `Select flavor tags under ${isNose ? 'Nose' : 'Taste'} above to add intensity sliders.`}
-        </p>
-      </div>
-    );
-  }
-
-  // Group active tags by effective taxonomy category
-  const effectiveTaxonomy = getEffectiveFlavorTaxonomy();
-  const categoriesWithTags: {
-    category: (typeof effectiveTaxonomy)[number];
-    tags: string[];
-  }[] = [];
-
-  effectiveTaxonomy.forEach((cat) => {
-    const tagsInCat = activeTags.filter((tagName) => {
-      const catForTag = getCategoryByDescriptorId(tagName);
-      return catForTag?.id === cat.id;
-    });
-
-    if (tagsInCat.length > 0) {
-      categoriesWithTags.push({ category: cat, tags: tagsInCat });
-    }
-  });
-
-  // Ensure any unmapped tags fallback into an active category rather than an isolated section
-  const categorizedTagSet = new Set(categoriesWithTags.flatMap((c) => c.tags));
-  const remainingTags = activeTags.filter((t) => !categorizedTagSet.has(t));
-  if (remainingTags.length > 0) {
-    const fallbackCategory =
-      effectiveTaxonomy.find((c) => c.id === 'fruchtig') ??
-      effectiveTaxonomy[0] ??
-      SPIRIT_FLAVOR_TAXONOMY[0];
-    const existingGroup = categoriesWithTags.find((c) => c.category.id === fallbackCategory.id);
-    if (existingGroup) {
-      existingGroup.tags.push(...remainingTags);
-    } else {
-      categoriesWithTags.push({ category: fallbackCategory, tags: remainingTags });
-    }
-  }
-
-  return (
-    <div className={cn('flex flex-col gap-3 w-full', className)}>
-      <div className="flex items-center justify-between border-b border-[var(--parchment-border)]/50 pb-1">
-        <SectionHeader>
-          {title} ({activeTags.length})
-        </SectionHeader>
-        <span className="text-xs text-[var(--sepia-light)] font-body italic">
-          {language === 'DE' ? 'Skala 0–10' : '0–10 Scale'}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-3.5">
-        {categoriesWithTags.map(({ category, tags }) => {
-          return (
-            <div
-              key={category.id}
-              className="flex flex-col gap-2 bg-[var(--parchment-bg)] border border-[var(--parchment-border)] rounded-lg p-2.5 sm:p-3 shadow-2xs"
-            >
-              {/* Category Sub-Header */}
-              <div className="flex items-center justify-between border-b border-[var(--parchment-border)]/50 pb-1 px-0.5">
-                <span className="font-display font-bold text-xs uppercase tracking-wider text-[var(--sepia-text)]">
-                  {category.name[language]}
-                </span>
-                <span className="text-[11px] font-bold text-[var(--sepia-muted)]">
-                  {tags.length} {tags.length === 1 ? (language === 'DE' ? 'Aroma' : 'Note') : (language === 'DE' ? 'Aromen' : 'Notes')}
-                </span>
-              </div>
-
-              {/* Individual Tag Sliders */}
-              <div className="flex flex-col gap-1.5">
-                {tags.map((tagName) => {
-                  const val = tagIntensities[tagName] ?? 5;
-                  const displayTagName = translateFlavorTag(tagName, language);
-
-                  return (
-                    <div
-                      key={tagName}
-                      className="grid grid-cols-[90px_1fr_24px] sm:grid-cols-[130px_1fr_28px] items-center gap-2 sm:gap-3 bg-[var(--parchment-bg)] px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-md border border-[var(--parchment-border)]/50"
-                    >
-                      <span
-                        className="font-body text-xs sm:text-[13px] font-bold text-[var(--sepia-text)] truncate"
-                        title={displayTagName}
-                      >
-                        {displayTagName}
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={10}
-                        step={1}
-                        value={val}
-                        onChange={(e) => onIntensityChange(tagName, Number(e.target.value))}
-                        className={cn('h-2 rounded-full cursor-pointer w-full touch-pan-y bg-[var(--parchment-border)]/60 accent-[var(--wood-selection)]', accentClass)}
-                        aria-label={`${title} ${tagName}`}
-                      />
-                      <span className={cn('text-right text-xs sm:text-sm font-bold', valueColorClass)}>
-                        {val}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
       </div>
     </div>
   );

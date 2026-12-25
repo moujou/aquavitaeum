@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Spirit } from '@/types/spirit.types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { TranslationKey } from '@/lib/i18n/translations';
@@ -11,7 +10,6 @@ import { BarVerdictRoleSelector } from './BarVerdictRoleSelector';
 
 interface TastingRatingSectionProps {
   spirit: Spirit;
-  stars?: number;
   update: <K extends keyof Spirit>(key: K, value: Spirit[K]) => void;
   t: (key: TranslationKey) => string;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Filter } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useLanguage } from '@/context/LanguageContext';
@@ -9,7 +9,8 @@ import { JournalWithStats } from '@/hooks/useJournals';
 import { Spirit, NoteSortOption, NoteFilterState } from '@/types/spirit.types';
 import { OverviewLayout } from '@/hooks/useLayoutPreference';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
-import { exportJournalsToFile, exportSpiritsToFile, importSpiritsIntoJournal } from '@/lib/google-drive-sync';
+import { exportJournalsToFile, exportSpiritsToFile } from '@/lib/backup/backup-io';
+import { importSpiritsIntoJournal } from '@/lib/backup/backup-codec';
 import { notifyDataMutated } from '@/lib/sync-events';
 import { SpiritScanModal, SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';

@@ -11,8 +11,8 @@ describe('LanguageToggle UI Component', () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'DE' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'EN' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'DE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument();
   });
 
   it('highlights EN as active by default and switches to DE when clicked', async () => {

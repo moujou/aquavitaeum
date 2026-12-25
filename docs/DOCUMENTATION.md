@@ -39,11 +39,11 @@ npm run build
 | `npm run dev` | Starts Next.js development server with Turbopack | Local interactive development with hot module replacement |
 | `npm run build` | Compiles production static export (`./out`) | Generates standalone static HTML/CSS/JS export with Turbopack |
 | `npm run start` | Serves compiled Next.js application | Production server environment preview |
-| `npm run lint` | Executes ESLint checks | Code style, React hooks rules, and syntax validation |
-| `npm run type-check` | Runs TypeScript compiler (`tsc --noEmit`) | Strict mode type verification across entire codebase |
-| `npm run test` | Executes Vitest test suite once | Runs all 424 unit tests across 66 test files (100% pass rate) |
+| `npm run lint` | Executes ESLint checks (incl. layer boundaries & `import/no-cycle`) | Code style, React 19 hooks rules, a11y, and architecture boundary validation |
+| `npm run type-check` | Runs TypeScript compiler (`tsc --noEmit`) | Strict mode type verification (`noUnusedLocals`, `noUnusedParameters`, ES2022) |
+| `npm run test` | Executes Vitest test suite once (with `fake-indexeddb`) | Runs all 487 unit & integration tests across 71 test files (100% pass rate) |
 | `npm run test:watch` | Runs Vitest in interactive watch mode | Real-time test-driven development (TDD) |
-| `npm run test:coverage` | Generates Vitest coverage reports via v8 | Comprehensive code coverage auditing (>65% coverage) |
+| `npm run test:coverage` | Generates Vitest coverage reports via v8 | Enforces coverage thresholds (lines ≥ 75%, branches ≥ 60%, functions ≥ 70%) |
 
 ---
 
@@ -54,10 +54,11 @@ Aqua Vitaeum is configured for **Static HTML Export Mode** (`output: "export"` i
 - **Static Bundle Generation**: `npm run build` outputs pure static HTML, CSS, and JavaScript into the `./out` directory.
 - **Client Storage Resilience**: Data persistence uses a high-capacity client-side **IndexedDB database (managed via Dexie.js)**, eliminating browser `localStorage` size limits and allowing unlimited photos and tasting notes.
 - **Canvas Image Compression**: When bottle images are uploaded or captured via camera, the application dynamically scales and compresses them on the client side using a `<canvas>` element (down to a max boundary of 1000px, 85% JPEG quality), shrinking raw 3–5MB uploads down to ~80–150KB before IndexedDB serialization.
-- **Multi-Journal Architecture**: Tasting notes are partitioned by `journalId` and stored in a dedicated `journals` table. A custom `useJournals.ts` React hook coordinates Dexie database transactions to compute aggregated metrics (bottle counts, average ratings, latest tasted timestamps, recent spirits log, top-3 drams with medals, and unique region counts) per journal in real time.
+- **Multi-Journal Architecture & Reactive IndexedDB (`Dexie v5` + `useLiveQuery`)**: Tasting notes, journals, deletion tombstones (`tombstones`), and custom aroma catalogs (`aromaCatalog`) are stored in **Dexie.js v5 IndexedDB**. Reactive `useLiveQuery` hooks (`useJournals.ts`, `useSpiritCollection.ts`, `useGlobalSearch.ts`) paired with pure stats aggregation (`journal-stats.ts`) compute aggregated metrics (bottle counts, average ratings, latest tasted timestamps, recent spirits log, top-3 drams with medals, and unique region counts) in real time without N+1 queries.
 - **Automated CI/CD Workflows**:
   - `.github/workflows/ci.yml`: `Build & Code Quality` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and static build validation on every Pull Request.
-  - `.github/workflows/deploy.yml`: `Production Deployment` — Deploys static build artifact to GitHub Pages on every push to `main`.
+  - `.github/workflows/deploy.yml`: `Production Deployment` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and deploys the static build artifact to GitHub Pages on every push to `main`.
+  - `.github/dependabot.yml`: Automated weekly dependency & GitHub Actions security updates.
 
 ---
 
@@ -66,7 +67,8 @@ Aqua Vitaeum is configured for **Static HTML Export Mode** (`output: "export"` i
 Aqua Vitaeum includes a powerful, **100% free and serverless AI Assistant** powered by Google Gemini:
 
 ### 1. 100% Client-Side BYOK (Bring Your Own Key) Security Model
-- **Direct Browser-to-Google Communication**: The API key is stored strictly in the user's browser `localStorage` (`aqua_gemini_api_key`).
+- **Direct Browser-to-Google Communication**: The API key is stored strictly on the user's device (`aqua_gemini_api_key`) via `src/services/ai/key-store.ts`. There is **zero** `NEXT_PUBLIC_GEMINI_API_KEY` fallback or bundled key, and the raw key is never held in React component state or pre-filled into DOM inputs (masked UI display `••••••••${last4}`).
+- **Strategy Pattern & Resilience**: Powered by `AiVisionProvider` / `GeminiVisionProvider` (`src/services/ai/gemini-provider.ts`) with 30s `AbortController` timeouts and typed `AiError` error handling.
 - **Zero Intermediary Servers**: No developer or proxy servers ever intercept API keys, images, or tasting notes.
 - **Free Tier Compatible**: Users obtain a free personal API key directly from Google AI Studio.
 
@@ -77,9 +79,9 @@ Aqua Vitaeum includes a powerful, **100% free and serverless AI Assistant** powe
 - **Automated Domain Autopopulation & Multilingual Sommelier Notes**:
   - Automatically identifies spirit name, distillery, bottler / independent bottler (e.g. Signatory Vintage, Gordon & MacPhail), country/region, spirit category, ABV, age statement, and cask maturation types.
   - Fully localized in the user's active UI language (German / English), generating authentic German tasting notes, cask finish specifications, and German aroma descriptors (`Torfrauch`, `Rosine`, `Leder`, `Kaffee`, etc.) when in German mode.
-  - Generates structured 11-dimension sensory radar scores (Nose and Palate) and extracts curated flavor tags from the 8 SWRI taxonomy categories.
-- **Model Flexibility**:
-  - Automatically falls back across Gemini 3.5 / 3.1 Flash-Lite and Gemini 2.5 Flash for rapid (~1.5s) analysis and minimal token consumption.
+  - Generates structured 11-dimension sensory radar scores across 9 canonical SWRI aroma categories (Nose and Palate) and extracts curated flavor tags without inventing missing cask metadata.
+- **Model Flexibility & Free-Tier Resilience**:
+  - Defaults to **Detailed** mode (`gemini-3.8-flash` → `gemini-3-flash` → automatic `429`/overload fallback to `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` / `gemini-2.5-flash-lite`) so users receive rich 5–8 aroma profiles, structured Nose/Palate/Finish notes, and pre-populated finish curves while seamlessly switching across independent free-tier quotas. Users can also opt into **Quota Saver** (`Sparsam`) mode in Profile settings.
 
 ---
 
@@ -117,18 +119,27 @@ Aqua Vitaeum bietet eine **100% serverlose, datenschutzfreundliche Cloud-Synchro
   ```
   Google Drive /
   └── Aqua Vitaeum/
+      ├── _aroma_catalog.json                 (Custom-Aromen, Kategorien, Unterkategorien & Overrides)
+      ├── _deletions.json                     (Tombstone-Manifest für Spirits, Journals & Aromen, 60-Tage-TTL)
       ├── Islay Single Malts/
-      │   ├── _journal.json                 (ID, Name, Color, CreatedAt, UpdatedAt)
-      │   ├── Ardbeg 10 Years Old.json      (Full Spirit Record)
-      │   └── Laphroaig Cask Strength.json  (Full Spirit Record)
+      │   ├── _journal.json                   (ID, Name, CoverImage, CreatedAt, UpdatedAt)
+      │   └── spirit_<UUID>.json              (Kanonischer Spirit-Datensatz, ID-stabil)
       └── Speyside Collection/
           ├── _journal.json
-          └── Macallan 12 Sherry Oak.json
+          └── spirit_<UUID>.json
   ```
-- **Tombstone-Löschungsverwaltung (`tombstones.ts`)**:
-  - Gelöschte Notizen hinterlassen lokale Tombstones mit Löschzeitstempel, sodass gelöschte Einträge bei der nächsten Synchronisation auch remote sauber entfernt werden, ohne versehentlich wiederhergestellt zu werden.
-- **Rogue-File Guard & Validierung**:
-  - Alle Dateien werden über domain-spezifische Zod-Schemas validiert (`validateSpirit()`). Fremddateien werden übersprungen, ohne den Sync-Vorgang zu unterbrechen.
+- **Modulare Sync-Engine (`DriveClient` & `DriveSyncEngine`)**:
+  - Vollständige `nextPageToken`-Paginierung (`pageSize=1000`), verlustfreie Zusammenführung doppelt angelegter Journal-Ordner vor dem Löschen sowie Datensatz-basiertes Last-Write-Wins über `appProperties.recordUpdatedAt` (verhindert unnötige Re-Downloads durch Google-Drive-Uhrzeitabweichungen).
+  - OAuth-Access-Tokens werden ausschließlich im Arbeitsspeicher (`useRef`) gehalten und bei Ablauf still via Google Identity Services erneuert (kein Persistieren von OAuth-Tokens in `localStorage`).
+- **Aroma-Katalog Cloud Sync (`aroma-catalog-store.ts` & `aroma-catalog-sync.ts`)**:
+  - Modularer OOP-Aufbau aus `AromaCatalogStore` (persistiert in Dexie v5 `db.aromaCatalog`), `AromaCatalogMerger` und `AromaCatalogDriveSync`: synchronisiert eigene Aromen, Standard-Overrides, Haupt- und Unterkategorien über `_aroma_catalog.json` mit eintragsweisem Last-Write-Wins-Merge (`id` + `updatedAt`) und Tombstone-Löschungen.
+  - Wird zusätzlich im lokalen JSON-Vollbackup (`downloadLocalBackupFile` / `importLocalBackupFile`) mitgesichert.
+- **Atomare Tombstone-Löschungsverwaltung (`sync-tombstones.ts` + Dexie v5 `db.tombstones`)**:
+  - Gelöschte Notizen und Journale werden atomar innerhalb derselben Dexie-Transaktion (`spirit-repository.ts`) entfernt und als Tombstone mit Zeitstempel gespeichert, sodass gelöschte Einträge bei der nächsten Synchronisation remote sauber entfernt werden.
+- **Rogue-File Guard, Legacy-Normalisierung & Zod-v4-Validierung**:
+  - Alle Dateien werden vor der strikten **Zod-v4-Schema-Prüfung** (`src/lib/schemas/`) durch `normalizeLegacySpirit()` abwärtskompatibel normalisiert (z. B. altes String-`glance` → Array, fehlende Timestamps, verwaiste `journalId`) — bestehende IDs bleiben unverändert, unbekannte Felder werden entfernt und externe Tracking-URLs (`http(s)://`) sowie SVG-Payloads in Bildfeldern blockiert.
+  - Zusätzlich reparieren die idempotenten **Dexie-v4- & v5-Upgrades** (`runLegacySpiritMigration` & `runV5LocalStorageMigration`) lokale Alt-Datensätze einmalig beim App-Start.
+  - Fremde oder weiterhin ungültige Dateien werden nicht-destruktiv übersprungen (`skippedInvalidFiles++`), ohne den Sync zu unterbrechen oder Nutzerdaten auf Drive zu löschen.
 - **Offline-Export & Import**:
   - **Gesamt-Backup**: Vollständiges `.json` Backup aller Notizen und Journals (`downloadLocalBackupFile`).
   - **Journal-Export/Import**: Einzelne Journals exportieren und importieren.
@@ -153,7 +164,7 @@ Für die vollständige Design-Spezifikation, Farbtoken-Tabellen und WCAG AAA Kon
 
 ## 🥃 Human-Instinctive Flavor Palette Matrix
 
-Aqua Vitaeum bildet Aromen deskriptiv über 8 SWRI-Kategorien auf natürliche Farbtöne ab:
+Aqua Vitaeum bildet Aromen deskriptiv über 9 kanonische SWRI-Kategorien (11 Radar-Dimensionen) auf natürliche Farbtöne ab:
 
 | Category | Descriptor | Hex Code | Color Description | Contrast Ratio |
 | :--- | :--- | :--- | :--- | :--- |
@@ -178,10 +189,10 @@ Aqua Vitaeum operates under a **Zero-Knowledge, Local-First Security Architectur
 
 1. **Static Export Isolation**: With `output: "export"`, no server backend or Node.js runtime is exposed in production. The entire application executes locally within the browser sandbox, eliminating server-side RCE, SSRF, and backend SQL injection vectors.
 2. **Local-First Sandboxing**: Tasting notes, high-resolution bottle photos, and custom journal records reside solely within client-side IndexedDB (`@/lib/db`). Zero user data or telemetry is transmitted to third-party tracking services.
-3. **BYOK Secret Hygiene**: Google Gemini AI keys are managed via the Bring-Your-Own-Key model. Keys are stored client-side, masked in the UI (`••••••••${last4}`), and communicated directly to official Google endpoints (`generativelanguage.googleapis.com`) via TLS 1.3 encryption.
-4. **Least-Privilege Cloud Authorization**: Google Drive Backup strictly requests the `https://www.googleapis.com/auth/drive.file` OAuth 2.0 scope, granting access only to application-created files inside the `Aqua Vitaeum/` folder and preserving full privacy over the user's broader Google Drive storage.
-5. **CSPRNG Identifiers**: Cryptographic security uses the W3C Web Crypto API (`crypto.randomUUID()`) for high-entropy RFC 4122 v4 entity identification.
-6. **XSS & Injection Hardening**: All presentation data utilizes React's contextual auto-escaping; user input is strictly validated through Zod and domain schema guardrails (`spirit.schema.ts`, `journal.schema.ts`).
+3. **Strict 100% BYOK Secret Hygiene**: Google Gemini AI keys are managed strictly via Bring-Your-Own-Key (`aqua_gemini_api_key`) with zero `NEXT_PUBLIC_*` fallback. Keys are masked in the UI (`••••••••${last4}`), never loaded as raw values into React state, and sent directly to official Google endpoints (`generativelanguage.googleapis.com`) via HTTPS.
+4. **Least-Privilege Cloud Authorization & Ephemeral Tokens**: Google Drive Backup requests strictly `https://www.googleapis.com/auth/drive.file`, limiting access exclusively to app-created files inside `Aqua Vitaeum/`, and stores OAuth access tokens solely in memory (never in `localStorage`).
+5. **CSPRNG Identifiers**: Cryptographic security uses the W3C Web Crypto API (`crypto.randomUUID()` / `crypto.getRandomValues()`) for high-entropy RFC 4122 v4 entity identification (zero `Math.random()` fallback).
+6. **XSS & Injection Hardening**: All presentation data utilizes React's contextual auto-escaping; all imported and synced JSON payloads pass through strict **Zod v4** schemas (`src/lib/schemas/`) that strip unknown properties and block remote image URLs or SVG XSS payloads.
 
 ---
 
@@ -191,19 +202,19 @@ Aqua Vitaeum enforces a mandatory **7-Agent Verification Protocol** (`AGENTS.md`
 
 | Agent Role | Verification Command / Target | Requirement |
 | :--- | :--- | :--- |
-| **1. Software Expert** | Clean code & DRY | Strict TypeScript (`npm run type-check`), 0 unused variables. |
-| **2. Software Architect** | Module boundaries | Layer flow (`data` ➔ `lib` ➔ `types` ➔ `hooks` ➔ `components` ➔ `app`). |
-| **3. Quality Expert** | `npm run type-check`, `npm run lint`, `npm run test` | 0 errors, 0 warnings, 100% test pass rate (424+ tests across 66 suites). |
-| **4. UX/UI Expert** | Design consistency | WCAG AAA contrast, CSS custom properties, zero layout shift. |
-| **5. Security & Privacy Expert** | Security audit | 0 secrets in repo, BYOK masking, least privilege OAuth, zero tracking. |
-| **6. Documentation Agent** | `docs/` synchronization | Keep `DOCUMENTATION.md` & `DESIGN_SYSTEM.md` up-to-date. |
+| **1. Software Expert** | Clean code & DRY | Strict TypeScript (`npm run type-check`), 0 unused variables, 0 `console.log`. |
+| **2. Software Architect** | Module boundaries | ESLint-enforced layer flow (`types` ➔ `data` ➔ `lib` ➔ `services` ➔ `hooks`/`context` ➔ `components` ➔ `app`), 0 cycles. |
+| **3. Quality Expert** | `npm run type-check`, `npm run lint`, `npm run test:coverage`, `npm run build` | 0 errors, 0 warnings, 100% pass rate (487 tests across 71 suites), coverage thresholds green (75%/60%/70%). |
+| **4. UX/UI Expert** | Design consistency & WCAG | WCAG AAA contrast, CSS custom properties (0 raw hex in markup), proper ARIA bindings. |
+| **5. Security & Privacy Expert** | Security audit | 0 secrets in repo/bundle, strict BYOK masking, in-memory OAuth token, least-privilege OAuth, Zod v4 validation. |
+| **6. Documentation Agent** | `docs/` synchronization | Keep `ARCHITECTURE.md`, `DOCUMENTATION.md` & `DESIGN_SYSTEM.md` up-to-date. |
 | **7. Marketing Agent** | Redational polish | Atmospheric "Connoisseur's Codex" Irish pub & manuscript tone. |
 
 ```bash
 # Vor jedem Commit ausführen:
 npm run type-check
 npm run lint
-npm run test
+npm run test:coverage
 npm run build
 ```
 

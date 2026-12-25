@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ScanResultPreview } from '../subcomponents/ScanResultPreview';
@@ -31,13 +30,13 @@ describe('ScanResultPreview', () => {
       />
     );
 
-    expect(screen.getByText('Highland Park 18')).toBeDefined();
-    expect(screen.getByText(/Islands \/ Orkney/)).toBeDefined();
-    expect(screen.getByText('43% vol')).toBeDefined();
-    expect(screen.getByText(/18\s+Jahre/)).toBeDefined();
-    expect(screen.getByText(/Sherry Oak Casks/)).toBeDefined();
-    expect(screen.getByText(/Ohne Farbstoff/)).toBeDefined();
-    expect(screen.getByText(/Altgold/)).toBeDefined();
+    expect(screen.getByText('Highland Park 18')).toBeInTheDocument();
+    expect(screen.getByText(/Islands \/ Orkney/)).toBeInTheDocument();
+    expect(screen.getByText('43% vol')).toBeInTheDocument();
+    expect(screen.getByText(/18\s+Jahre/)).toBeInTheDocument();
+    expect(screen.getByText(/Sherry Oak Casks/)).toBeInTheDocument();
+    expect(screen.getByText(/Ohne Farbstoff/)).toBeInTheDocument();
+    expect(screen.getByText(/Altgold/)).toBeInTheDocument();
   });
 
   it('renders spirit specifications and detected badges in English', () => {
@@ -50,10 +49,10 @@ describe('ScanResultPreview', () => {
       />
     );
 
-    expect(screen.getByText('Highland Park 18')).toBeDefined();
-    expect(screen.getByText(/18\s+Years/)).toBeDefined();
-    expect(screen.getByText(/Natural Colour/)).toBeDefined();
-    expect(screen.getByText(/Old Gold/)).toBeDefined();
+    expect(screen.getByText('Highland Park 18')).toBeInTheDocument();
+    expect(screen.getByText(/18\s+Years/)).toBeInTheDocument();
+    expect(screen.getByText(/Natural Colour/)).toBeInTheDocument();
+    expect(screen.getByText(/Old Gold/)).toBeInTheDocument();
   });
 
   it('allows switching between facts-only and full tasting notes modes', () => {
@@ -84,8 +83,8 @@ describe('ScanResultPreview', () => {
       />
     );
 
-    expect(screen.getByText('Vorschau')).toBeDefined();
-    expect(screen.getByText(/Torf und Honig/)).toBeDefined();
-    expect(screen.getByText('(9/10)')).toBeDefined();
+    expect(screen.getByText('Vorschau')).toBeInTheDocument();
+    expect(screen.getByText(/Torf und Honig/)).toBeInTheDocument();
+    expect(screen.getByText('(9/10)')).toBeInTheDocument();
   });
 });

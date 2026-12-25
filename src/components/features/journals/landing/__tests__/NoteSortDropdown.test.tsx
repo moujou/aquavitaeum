@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { NoteSortDropdown } from '../NoteSortDropdown';
@@ -15,7 +14,7 @@ describe('NoteSortDropdown Component', () => {
 
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     expect(trigger).toBeDefined();
-    expect(screen.getByText(/Last Tasted|Zuletzt verkostet/i)).toBeDefined();
+    expect(screen.getByText(/Last Tasted|Zuletzt verkostet/i)).toBeInTheDocument();
   });
 
   it('opens floating dropdown on click and allows selecting a sort option', () => {
@@ -45,9 +44,9 @@ describe('NoteSortDropdown Component', () => {
 
     const trigger = screen.getByRole('button', { name: /Sort|Sortieren/i });
     fireEvent.click(trigger);
-    expect(screen.getByRole('listbox')).toBeDefined();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

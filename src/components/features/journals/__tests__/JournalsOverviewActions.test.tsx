@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { JournalsOverview } from '../JournalsOverview';
@@ -50,8 +49,8 @@ describe('JournalsOverview Actions & Dropdown', () => {
     // Open dropdown
     fireEvent.click(gearBtn);
 
-    expect(screen.getByText(/journale auswählen|select journals/i)).toBeDefined();
-    expect(screen.getByText(/journal importieren|import journal/i)).toBeDefined();
+    expect(screen.getByText(/journale auswählen|select journals/i)).toBeInTheDocument();
+    expect(screen.getByText(/journal importieren|import journal/i)).toBeInTheDocument();
   });
 
   it('enters select mode when clicking "Journale auswählen" in dropdown', () => {
@@ -102,7 +101,7 @@ describe('JournalsOverview Actions & Dropdown', () => {
     expect(selectModeGearBtn).toBeDefined();
 
     fireEvent.click(selectModeGearBtn);
-    expect(screen.getByText(/bearbeiten|edit/i)).toBeDefined();
-    expect(screen.getByText(/export/i)).toBeDefined();
+    expect(screen.getByText(/bearbeiten|edit/i)).toBeInTheDocument();
+    expect(screen.getByText(/export/i)).toBeInTheDocument();
   });
 });

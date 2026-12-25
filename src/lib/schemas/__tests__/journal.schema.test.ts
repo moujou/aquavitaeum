@@ -34,7 +34,8 @@ describe('Journal Schema Validation', () => {
   });
 
   it('validates optional coverImage constraints', () => {
-    expect(validateJournal({ id: 'j-1', name: 'Valid', coverImage: 'data:image/jpeg;base64,...' }).valid).toBe(true);
+    expect(validateJournal({ id: 'j-1', name: 'Valid', coverImage: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }).valid).toBe(true);
+    expect(validateJournal({ id: 'j-1', name: 'Valid', coverImage: 'https://evil.example/tracker.png' }).valid).toBe(false);
     expect(validateJournal({ id: 'j-1', name: 'Valid', coverImage: 12345 as unknown as string }).valid).toBe(false);
   });
 

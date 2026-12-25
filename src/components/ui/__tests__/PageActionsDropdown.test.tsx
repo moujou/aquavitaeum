@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { PageActionsDropdown, DropdownActionItem } from '../PageActionsDropdown';
@@ -46,9 +45,9 @@ describe('PageActionsDropdown Component', () => {
 
     // Open
     fireEvent.click(triggerBtn);
-    expect(screen.getByText('Import Journal')).toBeDefined();
-    expect(screen.getByText('Export Journal')).toBeDefined();
-    expect(screen.getByText('Delete All')).toBeDefined();
+    expect(screen.getByText('Import Journal')).toBeInTheDocument();
+    expect(screen.getByText('Export Journal')).toBeInTheDocument();
+    expect(screen.getByText('Delete All')).toBeInTheDocument();
 
     // Close
     fireEvent.click(triggerBtn);
@@ -73,7 +72,7 @@ describe('PageActionsDropdown Component', () => {
 
     const triggerBtn = screen.getByRole('button', { name: /actions/i });
     fireEvent.click(triggerBtn);
-    expect(screen.getByText('Import Journal')).toBeDefined();
+    expect(screen.getByText('Import Journal')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByText('Import Journal')).toBeNull();
@@ -89,7 +88,7 @@ describe('PageActionsDropdown Component', () => {
 
     const triggerBtn = screen.getByRole('button', { name: /actions/i });
     fireEvent.click(triggerBtn);
-    expect(screen.getByText('Import Journal')).toBeDefined();
+    expect(screen.getByText('Import Journal')).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByTestId('outside-area'));
     expect(screen.queryByText('Import Journal')).toBeNull();

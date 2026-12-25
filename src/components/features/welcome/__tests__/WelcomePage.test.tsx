@@ -15,7 +15,7 @@ describe('WelcomePage Onboarding & Launch Screen', () => {
     );
 
     // Verify title and subtitle are present
-    expect(screen.getByText('Your Fine Spirits Tasting Journal')).toBeDefined();
+    expect(screen.getByText('Your Fine Spirits Tasting Journal')).toBeInTheDocument();
     
     // Verify onboarding button is visible
     const button = screen.getByRole('button', { name: /Create your first Journal/i });
@@ -25,8 +25,8 @@ describe('WelcomePage Onboarding & Launch Screen', () => {
     fireEvent.click(button);
 
     // Verify modal is open and has input fields
-    expect(screen.getByPlaceholderText('e.g. Islay Malts, Caribbean Rums...')).toBeDefined();
-    expect(screen.getByPlaceholderText('e.g. My collection of Single Malts...')).toBeDefined();
+    expect(screen.getByPlaceholderText('e.g. Islay Malts, Caribbean Rums...')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('e.g. My collection of Single Malts...')).toBeInTheDocument();
   });
 
   it('submits onboarding form correctly and calls onComplete', async () => {

@@ -39,24 +39,24 @@ describe('CalendarPopup', () => {
   it('renders the English month name "July" for 2026-07-15 in EN', () => {
     renderCalendar({ language: 'EN', value: '2026-07-15' });
     // The header contains "July 2026" (separated by &nbsp;)
-    expect(screen.getByText(/July/)).toBeDefined();
+    expect(screen.getByText(/July/)).toBeInTheDocument();
   });
 
   it('renders the German month name "Juli" for 2026-07-15 in DE', () => {
     renderCalendar({ language: 'DE', value: '2026-07-15' });
-    expect(screen.getByText(/Juli/)).toBeDefined();
+    expect(screen.getByText(/Juli/)).toBeInTheDocument();
   });
 
   it('renders "June" in EN when navigating to June 2026', () => {
     renderCalendar({ language: 'EN', value: '2026-07-15' });
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    expect(screen.getByText(/June/)).toBeDefined();
+    expect(screen.getByText(/June/)).toBeInTheDocument();
   });
 
   it('renders "Juni" in DE when navigating to June 2026', () => {
     renderCalendar({ language: 'DE', value: '2026-07-15' });
     fireEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
-    expect(screen.getByText(/Juni/)).toBeDefined();
+    expect(screen.getByText(/Juni/)).toBeInTheDocument();
   });
 
   // ── Locale: weekday headers ────────────────────────────────────────────────
@@ -97,39 +97,39 @@ describe('CalendarPopup', () => {
   it('navigates to the previous month (June) when the left chevron is clicked (EN)', () => {
     renderCalendar({ language: 'EN', value: '2026-07-15' });
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    expect(screen.getByText(/June/)).toBeDefined();
+    expect(screen.getByText(/June/)).toBeInTheDocument();
   });
 
   it('navigates to the next month (August) when the right chevron is clicked (EN)', () => {
     renderCalendar({ language: 'EN', value: '2026-07-15' });
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(screen.getByText(/August/)).toBeDefined();
+    expect(screen.getByText(/August/)).toBeInTheDocument();
   });
 
   it('wraps correctly from December to January when navigating forward', () => {
     renderCalendar({ language: 'EN', value: '2026-12-01' });
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(screen.getByText(/January/)).toBeDefined();
-    expect(screen.getByText(/2027/)).toBeDefined();
+    expect(screen.getByText(/January/)).toBeInTheDocument();
+    expect(screen.getByText(/2027/)).toBeInTheDocument();
   });
 
   it('wraps correctly from January to December when navigating backward', () => {
     renderCalendar({ language: 'EN', value: '2026-01-01' });
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    expect(screen.getByText(/December/)).toBeDefined();
-    expect(screen.getByText(/2025/)).toBeDefined();
+    expect(screen.getByText(/December/)).toBeInTheDocument();
+    expect(screen.getByText(/2025/)).toBeInTheDocument();
   });
 
   // ── Today / Heute shortcut ─────────────────────────────────────────────────
 
   it('renders "Today" footer button in EN', () => {
     renderCalendar({ language: 'EN' });
-    expect(screen.getByRole('button', { name: 'Today' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
   });
 
   it('renders "Heute" footer button in DE', () => {
     renderCalendar({ language: 'DE' });
-    expect(screen.getByRole('button', { name: 'Heute' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Heute' })).toBeInTheDocument();
   });
 
   it('calls onSelect with today ISO when "Today" is clicked', () => {
@@ -145,12 +145,12 @@ describe('CalendarPopup', () => {
 
   it('has role="dialog" and the correct aria-label in EN', () => {
     renderCalendar({ language: 'EN' });
-    expect(screen.getByRole('dialog', { name: 'Calendar' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
   });
 
   it('has role="dialog" and the correct aria-label in DE', () => {
     renderCalendar({ language: 'DE' });
-    expect(screen.getByRole('dialog', { name: 'Kalender' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Kalender' })).toBeInTheDocument();
   });
 
   it('calls onClose when the Escape key is pressed', () => {
