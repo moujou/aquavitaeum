@@ -1,9 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { FlavorTagSelector, isTagSelected } from '../FlavorTagSelector';
-import { SPIRIT_FLAVOR_TAXONOMY } from '@/data/spirit-flavor-taxonomy';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { SPIRIT_FLAVOR_TAXONOMY } from '@/lib/taxonomy/flavor-taxonomy-service';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { LanguageProvider } from '@/context/LanguageContext';
 
 describe('FlavorTagSelector Component', () => {
@@ -81,7 +80,7 @@ describe('FlavorTagSelector Component', () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByText(/Peat|Torf/i)).toBeDefined();
+    expect(screen.getByText(/Peat|Torf/i)).toBeInTheDocument();
 
     // Remove Peat
     const removeBtns = screen.getAllByRole('button', { name: /Remove aroma/i });
@@ -107,11 +106,11 @@ describe('FlavorTagSelector Component', () => {
     );
 
     // Both section titles and active tags are visible at once
-    expect(screen.getByText(/Nose Aromas|Nase Aromen/i)).toBeDefined();
-    expect(screen.getByText(/Taste Aromas|Geschmack Aromen/i)).toBeDefined();
+    expect(screen.getByText(/Nose Aromas|Nase Aromen/i)).toBeInTheDocument();
+    expect(screen.getByText(/Taste Aromas|Geschmack Aromen/i)).toBeInTheDocument();
 
-    expect(screen.getByText(/Peat|Torf/i)).toBeDefined();
-    expect(screen.getByText(/Vanilla|Vanille/i)).toBeDefined();
+    expect(screen.getByText(/Peat|Torf/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vanilla|Vanille/i)).toBeInTheDocument();
   });
 
   it('renders dedicated Spotlight search inputs and adds autocomplete suggestions', () => {
@@ -162,7 +161,7 @@ describe('FlavorTagSelector Component', () => {
     fireEvent.click(openCompassBtns[0]);
 
     // Drawer should be open
-    expect(screen.getByRole('heading', { name: /Aromas|Aromen/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Aromas|Aromen/i })).toBeInTheDocument();
 
     // Search for Peat in drawer
     const searchInput = screen.getByPlaceholderText(/Search aromas|Aromen durchsuchen/i);

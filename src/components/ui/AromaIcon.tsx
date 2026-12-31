@@ -39,4 +39,3 @@ export function AromaIcon({
     </svg>
   );
 }
-export default AromaIcon;

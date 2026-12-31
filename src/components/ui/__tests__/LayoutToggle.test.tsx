@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { LayoutToggle } from '../LayoutToggle';
@@ -7,8 +6,8 @@ describe('LayoutToggle UI Component', () => {
   it('renders both List View and Card View toggle buttons', () => {
     render(<LayoutToggle value="list" onChange={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: 'List View' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Card View' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'List View' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Card View' })).toBeInTheDocument();
   });
 
   it('highlights the List View button when value is "list"', () => {

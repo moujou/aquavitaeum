@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import {
@@ -81,10 +80,10 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
       </LanguageProvider>,
     );
 
-    expect(screen.getByText('Nose Intensity (2)')).toBeDefined();
-    expect(screen.getByText('Fruity, Tropical & Citrus')).toBeDefined();
-    expect(screen.getByText('Apple')).toBeDefined();
-    expect(screen.getByText('Pear')).toBeDefined();
+    expect(screen.getByText('Nose Intensity (2)')).toBeInTheDocument();
+    expect(screen.getByText('Fruity, Tropical & Citrus')).toBeInTheDocument();
+    expect(screen.getByText('Apple')).toBeInTheDocument();
+    expect(screen.getByText('Pear')).toBeInTheDocument();
 
     const appleSlider = screen.getByLabelText('Nose Intensity Green Apple') as HTMLInputElement;
     expect(appleSlider.value).toBe('7');
@@ -108,7 +107,7 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
       </LanguageProvider>,
     );
 
-    expect(screen.getByText(/Select flavor tags under Taste/i)).toBeDefined();
+    expect(screen.getByText(/Select flavor tags under Taste/i)).toBeInTheDocument();
   });
 
   it('renders Standalone Flavor Visualizer with toggle between Aroma Wheel and Radar Chart', () => {
@@ -126,30 +125,30 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
     );
 
     // Initial view mode is Radar Chart (Default)
-    expect(screen.getByText('Aroma Wheel')).toBeDefined();
-    expect(screen.getByText('Radar Chart')).toBeDefined();
+    expect(screen.getByText('Aroma Wheel')).toBeInTheDocument();
+    expect(screen.getByText('Radar Chart')).toBeInTheDocument();
 
     // Toggle to Aroma Wheel
     const wheelBtn = screen.getByText('Aroma Wheel');
     fireEvent.click(wheelBtn);
-    expect(screen.getByText('Aroma')).toBeDefined();
-    expect(screen.getByText(/Ø 7\.0/)).toBeDefined();
-    expect(screen.getByText('2 Notes')).toBeDefined();
+    expect(screen.getByText('Aroma')).toBeInTheDocument();
+    expect(screen.getByText(/Ø 7\.0/)).toBeInTheDocument();
+    expect(screen.getByText('2 Notes')).toBeInTheDocument();
 
     // Toggle back to Radar Chart
     const radarBtn = screen.getByText('Radar Chart');
     fireEvent.click(radarBtn);
 
     // In Radar Mode, interactive legend cards and inspector are present
-    expect(screen.getByTitle('Peat & Smoke')).toBeDefined();
+    expect(screen.getByTitle('Peat & Smoke')).toBeInTheDocument();
     const peatBtnInRadar = screen.getByTitle('Peat & Smoke');
     fireEvent.click(peatBtnInRadar);
-    expect(screen.getByText('Peat')).toBeDefined();
+    expect(screen.getByText('Peat')).toBeInTheDocument();
 
     // Toggle sensory filters
     const noseFilterBtn = screen.getByText('Nose');
     fireEvent.click(noseFilterBtn);
-    expect(screen.getByText('Nose')).toBeDefined();
+    expect(screen.getByText('Nose')).toBeInTheDocument();
   });
 
   it('renders WhiskyAromaWheel component with active tags, stats and scores', () => {
@@ -167,11 +166,11 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Aroma')).toBeDefined();
-    expect(screen.getByText(/Ø 8\.0/)).toBeDefined();
-    expect(screen.getByText('2 Notes')).toBeDefined();
-    expect(screen.getByText('Peat & Smoke')).toBeDefined();
-    expect(screen.getByText('Maritime & Mineral')).toBeDefined();
+    expect(screen.getByText('Aroma')).toBeInTheDocument();
+    expect(screen.getByText(/Ø 8\.0/)).toBeInTheDocument();
+    expect(screen.getByText('2 Notes')).toBeInTheDocument();
+    expect(screen.getByText('Peat & Smoke')).toBeInTheDocument();
+    expect(screen.getByText('Maritime & Mineral')).toBeInTheDocument();
   });
 
   it('renders streamlined Sommelier Inspector for category and descriptor selection with flowing pill wrap', () => {
@@ -194,8 +193,8 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
 
     // Inspector should show category name and both notes with intensities
     expect(screen.getAllByText('Peat & Smoke').length).toBeGreaterThan(0);
-    expect(screen.getByText('Peat')).toBeDefined();
-    expect(screen.getByText('Campfire')).toBeDefined();
+    expect(screen.getByText('Peat')).toBeInTheDocument();
+    expect(screen.getByText('Campfire')).toBeInTheDocument();
 
     // 2. Click a specific note (Peat)
     const peatSmokeBtn = screen.getByText('Peat');
@@ -204,18 +203,18 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
 
     // Breadcrumb header and active pills should show active note and score
     expect(screen.getAllByText(/\/10/).length).toBeGreaterThan(0);
-    expect(screen.getByText('Campfire')).toBeDefined();
+    expect(screen.getByText('Campfire')).toBeInTheDocument();
 
     // 3. Click Clear selection button
     const clearBtn = screen.getByTitle('Clear selection');
     fireEvent.click(clearBtn);
-    expect(screen.getByText(/Tap or hover over any segment/i)).toBeDefined();
+    expect(screen.getByText(/Tap or hover over any segment/i)).toBeInTheDocument();
 
     // 4. Click Category again to select, then click it a second time to toggle off
     fireEvent.click(peatLegendBtn);
-    expect(screen.getByTitle('Clear selection')).toBeDefined();
+    expect(screen.getByTitle('Clear selection')).toBeInTheDocument();
     fireEvent.click(peatLegendBtn);
-    expect(screen.getByText(/Tap or hover over any segment/i)).toBeDefined();
+    expect(screen.getByText(/Tap or hover over any segment/i)).toBeInTheDocument();
   });
 
   it('generates precision-rounded linear polygon paths with 100% data fidelity for 3+ points and lines for 2 points', () => {
@@ -275,12 +274,12 @@ describe('FlavorRadarChart & DynamicProfileSliders Component Unit Tests', () => 
     );
 
     // Verify canonical category headers are rendered
-    expect(screen.getByText('Peat & Smoke')).toBeDefined();
-    expect(screen.getByText('Fruity, Tropical & Citrus')).toBeDefined();
+    expect(screen.getByText('Peat & Smoke')).toBeInTheDocument();
+    expect(screen.getByText('Fruity, Tropical & Citrus')).toBeInTheDocument();
 
     // Verify tags are listed
-    expect(screen.getByText('Lagerfeuerasche')).toBeDefined();
-    expect(screen.getByText('Getrocknete Aprikose')).toBeDefined();
+    expect(screen.getByText('Lagerfeuerasche')).toBeInTheDocument();
+    expect(screen.getByText('Getrocknete Aprikose')).toBeInTheDocument();
 
     // Verify "Weitere Aromen" or "Additional Notes" is NOT present
     expect(screen.queryByText('Additional Notes')).toBeNull();

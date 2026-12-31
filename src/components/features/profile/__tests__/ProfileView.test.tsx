@@ -29,12 +29,12 @@ describe('ProfileView Component', () => {
     expect(screen.getAllByText(/You/i).length).toBeGreaterThan(0);
 
     // Verify settings rows
-    expect(screen.getByText('Language')).toBeDefined();
-    expect(screen.getByText('Appearance')).toBeDefined();
-    expect(screen.getByText('Google Drive Sync')).toBeDefined();
-    expect(screen.getByText('Tasting Notes Layout')).toBeDefined();
-    expect(screen.getByText('Journals View Style')).toBeDefined();
-    expect(screen.getByText(/Aqua Vitaeum · Beta v0.1.0/i)).toBeDefined();
+    expect(screen.getByText('Language')).toBeInTheDocument();
+    expect(screen.getByText('Appearance')).toBeInTheDocument();
+    expect(screen.getByText('Google Drive Sync')).toBeInTheDocument();
+    expect(screen.getByText('Tasting Notes Layout')).toBeInTheDocument();
+    expect(screen.getByText('Journals View Style')).toBeInTheDocument();
+    expect(screen.getByText(/Aqua Vitaeum · Beta v0.1.0/i)).toBeInTheDocument();
   });
 
   it('triggers onJournalLayoutChange when clicking bookshelf layout toggle', () => {

@@ -5,10 +5,11 @@ import { Search, Check } from 'lucide-react';
 import {
   getAllFlavorDescriptors,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+  DEFAULT_CATEGORY_COLOR,
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateRadarDimension } from '@/lib/i18n/translations';
-import { isTagSelected } from '@/components/features/flavor-tags/FlavorTagSelector';
+import { isTagSelected } from '@/lib/flavor-matching';
 import { cn } from '@/lib/utils';
 
 interface SpotlightFlavorSearchProps {
@@ -138,7 +139,7 @@ export function SpotlightFlavorSearch({
               const isSelectedInCurrent = isTagSelected(desc, activeTags);
               const isSelectedInOther = !isSelectedInCurrent && isTagSelected(desc, otherSensoryTags);
               const isHighlighted = highlightedIndex === idx;
-              const dotColor = desc.color ?? RADAR_DIMENSION_COLORS[desc.radarDimension] ?? '#C59B27';
+              const dotColor = desc.color ?? RADAR_DIMENSION_COLORS[desc.radarDimension] ?? DEFAULT_CATEGORY_COLOR;
 
               return (
                 <button

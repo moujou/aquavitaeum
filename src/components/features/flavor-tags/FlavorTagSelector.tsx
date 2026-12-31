@@ -4,17 +4,17 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { AromaIcon } from '@/components/ui/AromaIcon';
 import {
-  FlavorDescriptor,
   translateFlavorTag,
   getStoredCustomFlavors,
   findFlavorDescriptor,
   RADAR_DIMENSION_COLORS,
-} from '@/data/spirit-flavor-taxonomy';
+  DEFAULT_CATEGORY_COLOR,
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 import { SpotlightFlavorSearch } from '@/components/features/flavor-tags/SpotlightFlavorSearch';
 import { SensoryCompassDrawer } from '@/components/features/flavor-tags/SensoryCompassDrawer';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { DATA_MUTATED_EVENT } from '@/lib/sync-events';
+import { DATA_MUTATED_EVENT, REMOTE_SYNC_COMPLETED_EVENT } from '@/lib/sync-events';
 import { cn } from '@/lib/utils';
 
 export type SensoryMode = 'nose' | 'taste';
@@ -31,21 +31,9 @@ interface FlavorTagSelectorProps {
   spiritId?: string;
 }
 
-export function isTagSelected(desc: FlavorDescriptor, selectedTags: string[] = []): boolean {
-  if (!selectedTags || selectedTags.length === 0) return false;
+import { isTagSelected } from '@/lib/flavor-matching';
 
-  const descEN = desc.name.EN.toLowerCase();
-  const descDE = desc.name.DE.toLowerCase();
-  const descId = desc.id.toLowerCase();
-  const aliases = (desc.aliases || []).map((a) => a.toLowerCase());
-
-  return selectedTags.some((tag) => {
-    const t = tag.trim().toLowerCase();
-    if (!t) return false;
-
-    return t === descId || t === descEN || t === descDE || aliases.includes(t);
-  });
-}
+export { isTagSelected };
 
 export function FlavorTagSelector({
   noseFlavorTags = [],
@@ -66,7 +54,11 @@ export function FlavorTagSelector({
       setCustomFlavorsList([...getStoredCustomFlavors()]);
     };
     window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-    return () => window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+    window.addEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    return () => {
+      window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
+      window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, handleMutation);
+    };
   }, []);
 
   const isLegacyMode = onNoseTagsChange === undefined && onChange !== undefined;
@@ -189,7 +181,7 @@ export function FlavorTagSelector({
                 const chipColor =
                   customMatch?.color ??
                   desc?.color ??
-                  (desc?.radarDimension ? RADAR_DIMENSION_COLORS[desc.radarDimension] : '#C59B27');
+                  (desc?.radarDimension ? RADAR_DIMENSION_COLORS[desc.radarDimension] : DEFAULT_CATEGORY_COLOR);
                 const emoji = customMatch?.emoji ?? desc?.emoji;
 
                 return (

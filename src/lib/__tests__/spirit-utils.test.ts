@@ -9,8 +9,10 @@ import {
   calculateAgeFromDates,
   formatSpiritDisplayName,
   formatSpiritProvenance,
+  formatCombinedScanNotes,
+  buildInitialFinishCurves,
 } from '../spirit-utils';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 
 describe('Spirit Utilities', () => {
   describe('generateUuid', () => {
@@ -201,6 +203,61 @@ describe('Spirit Utilities', () => {
         expect(typeof spirit.finishNotes).toBe('string');
         expect(spirit.finishNotes.length).toBeGreaterThan(0);
       });
+    });
+  });
+
+  describe('formatCombinedScanNotes & buildInitialFinishCurves', () => {
+    it('combines nose, palate, and finish prose cleanly in DE and EN while preserving plain finishNotes when nose/taste absent', () => {
+      expect(formatCombinedScanNotes({ finishNotes: 'Warm oak and ginger' })).toBe(
+        'Warm oak and ginger'
+      );
+
+      const combinedDe = formatCombinedScanNotes(
+        {
+          noseNotes: 'Kräftiger Torfrauch und Rosinen.',
+          tasteNotes: 'Öliger Sherry und dunkle Schokolade.',
+          finishNotes: 'Sehr lang und wärmend.',
+        },
+        'DE'
+      );
+      expect(combinedDe).toBe(
+        'Nase: Kräftiger Torfrauch und Rosinen.\n\nGeschmack: Öliger Sherry und dunkle Schokolade.\n\nAbgang: Sehr lang und wärmend.'
+      );
+
+      const combinedEn = formatCombinedScanNotes(
+        {
+          noseNotes: 'Peat smoke and raisins.',
+          tasteNotes: 'Oily sherry and dark chocolate.',
+          finishNotes: 'Very long and warming.',
+        },
+        'EN'
+      );
+      expect(combinedEn).toBe(
+        'Nose: Peat smoke and raisins.\n\nPalate: Oily sherry and dark chocolate.\n\nFinish: Very long and warming.'
+      );
+    });
+
+    it('derives schema-valid initial finish curves from top palate tags and finishDuration', () => {
+      const curves = buildInitialFinishCurves({
+        suggestedTasteTags: ['Sherry', 'Rauch', 'Schokolade', 'Eiche', 'Pfeffer'],
+        tasteTagIntensities: { Sherry: 8, Rauch: 9, Schokolade: 7, Eiche: 6, Pfeffer: 4 },
+        finishDuration: 'Very Long',
+      });
+
+      expect(curves).toBeDefined();
+      const entries = Object.entries(curves!);
+      expect(entries).toHaveLength(4);
+      expect(entries[0][0]).toBe('Rauch'); // highest intensity first
+      for (const [, c] of entries) {
+        expect(c.startTime).toBeGreaterThanOrEqual(0);
+        expect(c.startTime).toBeLessThanOrEqual(30);
+        expect(c.peakTime).toBeGreaterThanOrEqual(0);
+        expect(c.peakTime).toBeLessThanOrEqual(30);
+        expect(c.endTime).toBeGreaterThanOrEqual(0);
+        expect(c.endTime).toBeLessThanOrEqual(60);
+        expect(c.peakIntensity).toBeGreaterThanOrEqual(1);
+        expect(c.peakIntensity).toBeLessThanOrEqual(10);
+      }
     });
   });
 });

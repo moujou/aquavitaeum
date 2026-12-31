@@ -100,7 +100,20 @@
   --spine-whiskey:       var(--spine-amber);
   --spine-tobacco:       var(--spine-havana);
 
-  /* ── Semantic Aliases ────────────────────────────────────────────────── */
+  /* ── Semantic Aliases & Chart / Status / Shadow Tokens ─────────────────── */
+  --chart-nose-start:  #F59E0B;
+  --chart-nose-mid:    #D97706;
+  --chart-nose-end:    #B45309;
+  --chart-taste-start: #14B8A6;
+  --chart-taste-mid:   #0D9488;
+  --chart-taste-end:   #0F766E;
+  --danger-bg:         #B91C1C;
+  --danger-bg-hover:   #991B1B;
+  --danger-border:     #DC2626;
+  --danger-text:       #FFFFFF;
+  --shadow-fab:        0 12px 32px -4px rgba(0, 0, 0, 0.38), 0 4px 12px -2px rgba(24, 94, 55, 0.28);
+  --shadow-toast:      0 12px 32px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(35, 115, 71, 0.35);
+  --shadow-toast-err:  0 12px 32px rgba(0, 0, 0, 0.45);
   --background: var(--pub-bg);
 }
 
@@ -201,6 +214,19 @@
   --spine-whiskey:       var(--spine-amber);
   --spine-tobacco:       var(--spine-havana);
 
+  --chart-nose-start:  #F59E0B;
+  --chart-nose-mid:    #D97706;
+  --chart-nose-end:    #B45309;
+  --chart-taste-start: #2DD4BF;
+  --chart-taste-mid:   #14B8A6;
+  --chart-taste-end:   #0F766E;
+  --danger-bg:         #B91C1C;
+  --danger-bg-hover:   #DC2626;
+  --danger-border:     #EF4444;
+  --danger-text:       #FFFFFF;
+  --shadow-fab:        0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(24, 94, 55, 0.35);
+  --shadow-toast:      0 12px 32px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(24, 94, 55, 0.38);
+  --shadow-toast-err:  0 12px 32px rgba(0, 0, 0, 0.6);
   --background: var(--pub-bg);
 }
 

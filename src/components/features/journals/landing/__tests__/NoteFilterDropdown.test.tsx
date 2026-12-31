@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { NoteFilterDropdown } from '../NoteFilterDropdown';
@@ -22,7 +21,7 @@ describe('NoteFilterDropdown Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /Filter/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Filter/i })).toBeInTheDocument();
     expect(screen.queryByText('1')).toBeNull();
   });
 
@@ -36,7 +35,7 @@ describe('NoteFilterDropdown Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('3')).toBeDefined();
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('opens panel and allows changing min rating, min age, and characteristics chips', () => {

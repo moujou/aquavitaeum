@@ -1,7 +1,6 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { SpiritCard } from '../SpiritCard';
 
@@ -21,18 +20,18 @@ describe('Modular SpiritCard Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Laphroaig')).toBeDefined();
-    expect(screen.getByText('10 Year Old Original Cask Strength')).toBeDefined();
-    expect(screen.getByText('Islay')).toBeDefined();
-    expect(screen.getByText('10 Years')).toBeDefined();
-    expect(screen.getByText('40% vol')).toBeDefined();
+    expect(screen.getByText('Laphroaig')).toBeInTheDocument();
+    expect(screen.getByText('10 Year Old Original Cask Strength')).toBeInTheDocument();
+    expect(screen.getByText('Islay')).toBeInTheDocument();
+    expect(screen.getByText('10 Years')).toBeInTheDocument();
+    expect(screen.getByText('40% vol')).toBeInTheDocument();
 
     // Verify Sommelier Medallion and Stars in footer
-    expect(screen.getByText('92')).toBeDefined();
-    expect(screen.getByLabelText(/Star rating: 4.5 of 5/i)).toBeDefined();
+    expect(screen.getByText('92')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Star rating: 4.5 of 5/i)).toBeInTheDocument();
 
     // Verify Tasting Quote Snippet
-    expect(screen.getByText(/Ex-Bourbon & Quarter Cask Finish/)).toBeDefined();
+    expect(screen.getByText(/Ex-Bourbon & Quarter Cask Finish/)).toBeInTheDocument();
 
     const button = screen.getByRole('button');
     fireEvent.click(button);
@@ -58,9 +57,9 @@ describe('Modular SpiritCard Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Caol Ila')).toBeDefined();
-    expect(screen.getByText('Signatory Vintage')).toBeDefined();
-    expect(screen.getByText('Islay')).toBeDefined();
+    expect(screen.getByText('Caol Ila')).toBeInTheDocument();
+    expect(screen.getByText('Signatory Vintage')).toBeInTheDocument();
+    expect(screen.getByText('Islay')).toBeInTheDocument();
   });
 
   it('renders the animated liquid wave colour ribbon with localized colour tooltip', () => {

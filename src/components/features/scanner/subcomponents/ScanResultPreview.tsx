@@ -4,11 +4,13 @@ import React from 'react';
 import { CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Language, t, translateCharacteristic, translateColour } from '@/lib/i18n/translations';
-import { translateFlavorTag, resolveSmartCatalogAroma } from '@/data/spirit-flavor-taxonomy';
+import { translateFlavorTag, resolveSmartCatalogAroma } from '@/lib/taxonomy/flavor-taxonomy-service';
 import { formatSpiritProvenance } from '@/lib/spirit-utils';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 
-export type SpiritApplyMode = 'facts-only' | 'full';
+import type { SpiritApplyMode } from '@/types/scan.types';
+
+export type { SpiritApplyMode };
 
 interface ScanResultPreviewProps {
   language: Language;

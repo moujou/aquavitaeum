@@ -70,7 +70,11 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Uncasking/i)).toBeDefined();
+    const status = screen.getByRole('status');
+    expect(status).toBeDefined();
+    expect(status.textContent).toMatch(
+      /Uncorking the bottle|Pouring a dram|Swirling the nosing glass|Letting the spirit breathe|Drawing a cask sample|Unlocking the cellar|Opening the tasting ledger/i
+    );
   });
 
   it('renders NoteEmptyState with Scan Button when AI key is present', () => {
@@ -84,8 +88,8 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i }));
     expect(handleScan).toHaveBeenCalledOnce();
@@ -103,7 +107,7 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Cask & Spirit Assistent|Cask & Spirit Assistant/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /New Note|Neue Notiz/i })).toBeInTheDocument();
   });
 
   it('renders JournalLandingPage in grid layout and selects spirit', () => {
@@ -122,8 +126,8 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Ardbeg')).toBeDefined();
-    expect(screen.getByText('Uigeadail')).toBeDefined();
+    expect(screen.getByText('Ardbeg')).toBeInTheDocument();
+    expect(screen.getByText('Uigeadail')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Uigeadail'));
     expect(handleSelectSpirit).toHaveBeenCalledWith('spirit-1');
@@ -145,8 +149,8 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Ardbeg')).toBeDefined();
-    expect(screen.getByText('Uigeadail')).toBeDefined();
+    expect(screen.getByText('Ardbeg')).toBeInTheDocument();
+    expect(screen.getByText('Uigeadail')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Uigeadail'));
     expect(handleSelectSpirit).toHaveBeenCalledWith('spirit-1');
@@ -167,8 +171,8 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText('Uigeadail')).toBeDefined();
-    expect(screen.getByText('Eagle Rare 10')).toBeDefined();
+    expect(screen.getByText('Uigeadail')).toBeInTheDocument();
+    expect(screen.getByText('Eagle Rare 10')).toBeInTheDocument();
 
     // Open filter dropdown
     const filterBtn = screen.getByRole('button', { name: /^Filter$/i });
@@ -178,7 +182,7 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
     const chip90 = screen.getByRole('button', { name: '90+' });
     fireEvent.click(chip90);
 
-    expect(screen.getByText('Uigeadail')).toBeDefined();
+    expect(screen.getByText('Uigeadail')).toBeInTheDocument();
     expect(screen.queryByText('Eagle Rare 10')).toBeNull();
 
     // Filter by Min Age 18+ (which neither has)
@@ -186,15 +190,15 @@ describe('JournalLandingPage and NoteEmptyState with AI Scanner', () => {
     fireEvent.click(chip18);
 
     // Should show empty filtered state
-    expect(screen.getByText(/No notes match the active filters|Keine Notizen entsprechen den aktiven Filtern/i)).toBeDefined();
+    expect(screen.getByText(/No notes match the active filters|Keine Notizen entsprechen den aktiven Filtern/i)).toBeInTheDocument();
 
     // Click reset filters button
     const resetBtns = screen.getAllByRole('button', { name: /Reset|Zurücksetzen/i });
     fireEvent.click(resetBtns[0]);
 
     // Both notes should be visible again
-    expect(screen.getByText('Uigeadail')).toBeDefined();
-    expect(screen.getByText('Eagle Rare 10')).toBeDefined();
+    expect(screen.getByText('Uigeadail')).toBeInTheDocument();
+    expect(screen.getByText('Eagle Rare 10')).toBeInTheDocument();
   });
 
   it('handles bulk delete in landing page select mode', async () => {

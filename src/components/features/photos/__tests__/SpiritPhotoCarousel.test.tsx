@@ -11,13 +11,13 @@ describe('SpiritPhotoCarousel Component', () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByText('No Photos Added')).toBeDefined();
+    expect(screen.getByText('No Photos Added')).toBeInTheDocument();
     expect(
       screen.getByText(/Add photos of your bottle or label|Füge Fotos deiner Flasche/i),
     ).toBeDefined();
     expect(screen.queryByRole('button', { name: /AI Bottle Analysis|KI-Flaschenanalyse/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /Camera|Kamera/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Upload|Hochladen/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Camera|Kamera/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Upload|Hochladen/i })).toBeInTheDocument();
   });
 
   it('renders populated carousel when images are present with media toolbar controls', () => {
@@ -29,10 +29,10 @@ describe('SpiritPhotoCarousel Component', () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByAltText('Spirit photo 1')).toBeDefined();
-    expect(screen.getByText('1 / 2')).toBeDefined();
-    expect(screen.getByRole('button', { name: /Set Cover|Als Cover|Thumbnail/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Delete photo|Foto löschen/i })).toBeDefined();
+    expect(screen.getByAltText('Spirit photo 1')).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Set Cover|Als Cover|Thumbnail/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Delete photo|Foto löschen/i })).toBeInTheDocument();
   });
 
   it('triggers onSetThumbnail with image URL when Set Cover is clicked', () => {
@@ -103,11 +103,11 @@ describe('SpiritPhotoCarousel Component', () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByAltText('Spirit photo 1')).toBeDefined();
+    expect(screen.getByAltText('Spirit photo 1')).toBeInTheDocument();
 
     const nextBtn = screen.getByRole('button', { name: /Next photo/i });
     fireEvent.click(nextBtn);
 
-    expect(screen.getByAltText('Spirit photo 2')).toBeDefined();
+    expect(screen.getByAltText('Spirit photo 2')).toBeInTheDocument();
   });
 });

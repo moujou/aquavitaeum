@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import GlobalSearch from '../GlobalSearch';
@@ -67,7 +66,7 @@ describe('GlobalSearch Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByPlaceholderText(/Search spirits|Suche nach Notizen/i)).toBeDefined();
+    expect(screen.getByPlaceholderText(/Search spirits|Suche nach Notizen/i)).toBeInTheDocument();
   });
 
   it('filters results based on search query and displays matches', async () => {
@@ -87,8 +86,8 @@ describe('GlobalSearch Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Laphroaig 10')).toBeDefined();
-      expect(screen.getByText(/Islay Malts/)).toBeDefined();
+      expect(screen.getByText('Laphroaig 10')).toBeInTheDocument();
+      expect(screen.getByText(/Islay Malts/)).toBeInTheDocument();
     });
   });
 
@@ -144,8 +143,8 @@ describe('GlobalSearch Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Caol Ila 2010')).toBeDefined();
-      expect(screen.getByText(/Signatory Vintage/)).toBeDefined();
+      expect(screen.getByText('Caol Ila 2010')).toBeInTheDocument();
+      expect(screen.getByText(/Signatory Vintage/)).toBeInTheDocument();
     });
   });
 

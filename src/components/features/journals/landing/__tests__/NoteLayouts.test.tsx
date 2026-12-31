@@ -1,10 +1,9 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { NoteGridView } from '../layouts/NoteGridView';
 import { NoteListView } from '../layouts/NoteListView';
 import { JournalLandingHeader } from '../JournalLandingHeader';
-import { MOCK_SPIRITS } from '@/data/mock-spirits';
+import { MOCK_SPIRITS } from '@/test/fixtures/mock-spirits';
 import { JournalWithStats } from '@/hooks/useJournals';
 import { LanguageProvider } from '@/context/LanguageContext';
 import * as aiConfigHook from '@/hooks/useAiAssistantConfig';
@@ -42,7 +41,7 @@ describe('Journal Landing Layouts & Header', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText(mockSpirit.name)).toBeDefined();
+      expect(screen.getByText(mockSpirit.name)).toBeInTheDocument();
       fireEvent.click(screen.getByText(mockSpirit.name));
       expect(onSelect).toHaveBeenCalledWith(mockSpirit.id);
     });
@@ -66,7 +65,7 @@ describe('Journal Landing Layouts & Header', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText(mockSpirit.name)).toBeDefined();
+      expect(screen.getByText(mockSpirit.name)).toBeInTheDocument();
       fireEvent.click(screen.getByText(mockSpirit.name));
       expect(onToggleSelect).toHaveBeenCalledWith(mockSpirit.id);
     });
@@ -90,7 +89,7 @@ describe('Journal Landing Layouts & Header', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText('Scotch Collection')).toBeDefined();
+      expect(screen.getByText('Scotch Collection')).toBeInTheDocument();
 
       const aiBtn = screen.getByTitle(/Cask & Spirit Assistent/);
       expect(aiBtn).toBeDefined();
@@ -115,7 +114,7 @@ describe('Journal Landing Layouts & Header', () => {
         </LanguageProvider>
       );
 
-      expect(screen.getByText(/1 ausgewählt|1 selected/i)).toBeDefined();
+      expect(screen.getByText(/1 ausgewählt|1 selected/i)).toBeInTheDocument();
       const doneBtn = screen.getByTitle('Fertig');
       expect(doneBtn).toBeDefined();
       fireEvent.click(doneBtn);

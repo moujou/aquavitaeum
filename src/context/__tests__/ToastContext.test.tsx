@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ToastProvider, useToast } from '../ToastContext';
@@ -39,8 +38,8 @@ describe('ToastContext & ToastProvider', () => {
     expect(screen.queryByTestId('app-toast-pill')).toBeNull();
 
     fireEvent.click(screen.getByText('Trigger Success'));
-    expect(screen.getByTestId('app-toast-pill')).toBeDefined();
-    expect(screen.getByText('Aroma erstellt')).toBeDefined();
+    expect(screen.getByTestId('app-toast-pill')).toBeInTheDocument();
+    expect(screen.getByText('Aroma erstellt')).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(2700);
@@ -57,11 +56,11 @@ describe('ToastContext & ToastProvider', () => {
     );
 
     fireEvent.click(screen.getByText('Trigger Success'));
-    expect(screen.getByText('Aroma erstellt')).toBeDefined();
+    expect(screen.getByText('Aroma erstellt')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Trigger Error'));
     expect(screen.queryByText('Aroma erstellt')).toBeNull();
-    expect(screen.getByText('Fehler beim Speichern')).toBeDefined();
+    expect(screen.getByText('Fehler beim Speichern')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('app-toast-pill'));
     expect(screen.queryByTestId('app-toast-pill')).toBeNull();

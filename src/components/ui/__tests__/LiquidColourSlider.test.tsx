@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { LiquidColourSlider } from '../LiquidColourSlider';
@@ -14,7 +13,7 @@ describe('LiquidColourSlider', () => {
       />
     );
 
-    expect(screen.getByText('Bernstein')).toBeDefined();
+    expect(screen.getByText('Bernstein')).toBeInTheDocument();
 
     rerender(
       <LiquidColourSlider
@@ -24,7 +23,7 @@ describe('LiquidColourSlider', () => {
       />
     );
 
-    expect(screen.getByText('Amber')).toBeDefined();
+    expect(screen.getByText('Amber')).toBeInTheDocument();
   });
 
   it('supports keyboard navigation (ArrowLeft, ArrowRight, Home, End)', () => {

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { validateSpirit, isValidSpiritData } from '../spirit.schema';
+import {
+  validateSpirit,
+  isValidSpiritData,
+  normalizeLegacySpirit,
+  parseSafeTimestamp,
+} from '../spirit.schema';
 import { SpiritType, SpiritColour, SpiritGlance, Currency, FlavorProfile } from '@/types/spirit.types';
 import { DEFAULT_FLAVOR_PROFILE } from '@/lib/spirit-utils';
 
@@ -36,13 +41,17 @@ describe('Spirit Schema Validation', () => {
     expect(isValidSpiritData(validSpirit)).toBe(true);
   });
 
-  it('detects invalid spiritType values outside as const tuple', () => {
-    const invalidSpiritType = {
-      spiritType: 'Moonshine' as unknown as SpiritType,
-    };
-    const result = validateSpirit(invalidSpiritType);
-    expect(result.valid).toBe(false);
-    expect(result.errors.spiritType).toBeDefined();
+  it('accepts custom free-text spiritType and rejects empty or oversized values', () => {
+    expect(validateSpirit({ spiritType: 'Speyside Single Malt' as SpiritType }).valid).toBe(true);
+    expect(validateSpirit({ spiritType: 'Moonshine' as SpiritType }).valid).toBe(true);
+
+    const emptyType = validateSpirit({ spiritType: '   ' as SpiritType });
+    expect(emptyType.valid).toBe(false);
+    expect(emptyType.errors.spiritType).toBeDefined();
+
+    const oversizedType = validateSpirit({ spiritType: 'A'.repeat(151) as SpiritType });
+    expect(oversizedType.valid).toBe(false);
+    expect(oversizedType.errors.spiritType).toBeDefined();
   });
 
   it('detects invalid colour values outside as const tuple', () => {
@@ -55,14 +64,16 @@ describe('Spirit Schema Validation', () => {
     expect(result.errors.colour).toBeDefined();
   });
 
-  it('detects invalid glance/mouthfeel values outside as const tuple or non-array', () => {
-    const invalidGlance = {
-      spiritType: 'Irish Whiskey' as const,
-      glance: ['Sandpaper'] as unknown as SpiritGlance[],
-    };
-    const result = validateSpirit(invalidGlance);
-    expect(result.valid).toBe(false);
-    expect(result.errors.glance).toBeDefined();
+  it('accepts custom glance/mouthfeel chips and rejects non-arrays or invalid chip items', () => {
+    expect(validateSpirit({ spiritType: 'Irish Whiskey', glance: ['Smooth', 'Vollmundig'] }).valid).toBe(true);
+
+    const emptyChip = validateSpirit({ spiritType: 'Irish Whiskey', glance: [''] });
+    expect(emptyChip.valid).toBe(false);
+    expect(emptyChip.errors.glance).toBeDefined();
+
+    const oversizedChip = validateSpirit({ spiritType: 'Irish Whiskey', glance: ['A'.repeat(51)] });
+    expect(oversizedChip.valid).toBe(false);
+    expect(oversizedChip.errors.glance).toBeDefined();
 
     expect(validateSpirit({ spiritType: 'Bourbon', glance: 'Oily' as unknown as SpiritGlance[] }).valid).toBe(false);
   });
@@ -173,6 +184,104 @@ describe('Spirit Schema Validation', () => {
     expect(isValidSpiritData(null)).toBe(false);
     expect(isValidSpiritData({})).toBe(false);
     expect(isValidSpiritData({ id: '1', name: 'Whisky' })).toBe(false);
-    expect(isValidSpiritData({ id: '1', name: 'Whisky', spiritType: 'Invalid' })).toBe(false);
+    expect(isValidSpiritData({ id: '1', name: 'Whisky', spiritType: '' })).toBe(false);
+    expect(isValidSpiritData({ id: '1', name: 'Whisky', spiritType: 'A'.repeat(151) })).toBe(false);
+  });
+
+  describe('parseSafeTimestamp', () => {
+    it('parses valid ISO dates and returns 0 instead of NaN for missing or invalid dates', () => {
+      expect(parseSafeTimestamp('2026-08-16T12:00:00.000Z')).toBe(Date.parse('2026-08-16T12:00:00.000Z'));
+      expect(parseSafeTimestamp(undefined)).toBe(0);
+      expect(parseSafeTimestamp('')).toBe(0);
+      expect(parseSafeTimestamp('not-a-date')).toBe(0);
+      expect(parseSafeTimestamp('15.01.2026')).toBe(0);
+    });
+  });
+
+  describe('normalizeLegacySpirit', () => {
+    it('repairs legacy string glance while preserving existing new-<timestamp> ID', () => {
+      const legacyAlphaSpirit = {
+        id: 'new-1734567890123',
+        journalId: 'default-compendium',
+        spiritType: 'Single Malt Scotch',
+        name: 'Ardbeg 10',
+        glance: 'Smooth',
+        colour: 'Gold',
+        dateTasted: '2026-01-10',
+      };
+
+      const { normalized, repaired } = normalizeLegacySpirit(legacyAlphaSpirit, {
+        fillMissingTimestamps: true,
+        bumpUpdatedAtOnRepair: true,
+        nowIso: '2026-12-24T22:00:00.000Z',
+      });
+
+      expect(repaired).toBe(true);
+      expect(isValidSpiritData(normalized)).toBe(true);
+      const spirit = normalized as Record<string, unknown>;
+      expect(spirit.id).toBe('new-1734567890123');
+      expect(spirit.glance).toEqual(['Smooth']);
+      expect(spirit.updatedAt).toBe('2026-12-24T22:00:00.000Z');
+      expect(spirit.createdAt).toBe('2026-01-10T00:00:00.000Z');
+    });
+
+    it('assigns UUID only when id is missing and assignMissingId is true', () => {
+      const noIdSpirit = {
+        spiritType: 'Bourbon',
+        name: 'Buffalo Trace',
+      };
+
+      const withoutAssign = normalizeLegacySpirit(noIdSpirit);
+      expect(isValidSpiritData(withoutAssign.normalized)).toBe(false);
+
+      const withAssign = normalizeLegacySpirit(noIdSpirit, { assignMissingId: true });
+      expect(withAssign.repaired).toBe(true);
+      expect(isValidSpiritData(withAssign.normalized)).toBe(true);
+      expect(typeof (withAssign.normalized as Record<string, unknown>).id).toBe('string');
+      expect(((withAssign.normalized as Record<string, unknown>).id as string).length).toBeGreaterThan(10);
+    });
+
+    it('re-homes orphaned or missing journalId to fallbackJournalId', () => {
+      const orphaned = {
+        id: 'new-999',
+        journalId: 'deleted-journal-id',
+        spiritType: 'Single Malt Scotch',
+        name: 'Talisker 10',
+      };
+
+      const { normalized, repaired } = normalizeLegacySpirit(orphaned, {
+        fallbackJournalId: 'default-compendium',
+        validJournalIds: new Set(['default-compendium']),
+      });
+
+      expect(repaired).toBe(true);
+      expect((normalized as Record<string, unknown>).journalId).toBe('default-compendium');
+    });
+
+    it('does not bump updatedAt on clean records that only lack updatedAt', () => {
+      const cleanOldNote = {
+        id: 'new-1734567890999',
+        journalId: 'default-compendium',
+        spiritType: 'Single Malt Scotch',
+        name: 'Springbank 10',
+        glance: ['Oily'],
+        dateTasted: '2026-01-15',
+      };
+
+      const { normalized, repaired } = normalizeLegacySpirit(cleanOldNote, {
+        fillMissingTimestamps: true,
+        bumpUpdatedAtOnRepair: true,
+        nowIso: '2026-12-24T22:00:00.000Z',
+      });
+
+      expect(repaired).toBe(false);
+      expect((normalized as Record<string, unknown>).updatedAt).toBe('2026-01-15T00:00:00.000Z');
+    });
+
+    it('leaves primitives and arrays untouched so rogue files stay rejected', () => {
+      expect(normalizeLegacySpirit(null)).toEqual({ normalized: null, repaired: false });
+      expect(normalizeLegacySpirit('hello')).toEqual({ normalized: 'hello', repaired: false });
+      expect(normalizeLegacySpirit([1, 2, 3])).toEqual({ normalized: [1, 2, 3], repaired: false });
+    });
   });
 });

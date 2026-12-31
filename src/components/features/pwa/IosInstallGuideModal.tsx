@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { createPortal } from 'react-dom';
 import { X, Share, PlusSquare, Smartphone, Sparkles, Monitor } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';

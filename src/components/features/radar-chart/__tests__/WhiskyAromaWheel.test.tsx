@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import {
@@ -21,7 +20,7 @@ describe('WhiskyAromaWheel Component & Helper Unit Tests', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Keine Aromen ausgewählt|No aromas selected/i)).toBeDefined();
+    expect(screen.getByText(/Keine Aromen ausgewählt|No aromas selected/i)).toBeInTheDocument();
   });
 
   it('correctly aggregates active categories data from active tags and intensities', () => {
@@ -86,11 +85,10 @@ describe('WhiskyAromaWheel Component & Helper Unit Tests', () => {
       </LanguageProvider>
     );
 
-    const pinButtons = screen.queryAllByRole('button');
-    if (pinButtons.length > 0) {
-      fireEvent.click(pinButtons[0]);
-    }
-    expect(screen.queryByText(/Rauch/i)).toBeDefined();
+    const categoryBtn = screen.getByRole('button', { name: /Peat & Smoke|Torf & Rauch/i });
+    fireEvent.click(categoryBtn);
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/8\.0/)).toBeInTheDocument();
   });
 
   it('renders SommelierCategoryLegendAndInspector with active categories data', () => {

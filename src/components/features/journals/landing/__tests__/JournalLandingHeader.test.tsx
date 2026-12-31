@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { JournalLandingHeader } from '../JournalLandingHeader';
@@ -37,11 +36,11 @@ describe('JournalLandingHeader Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /^Sort|Sortieren$/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /^Filter$/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /aktionen|actions/i })).toBeDefined();
-    expect(screen.getByText('Speyside Selection')).toBeDefined();
-    expect(screen.getByText('Fruity & Floral single malts')).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Sort|Sortieren$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Filter$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /aktionen|actions/i })).toBeInTheDocument();
+    expect(screen.getByText('Speyside Selection')).toBeInTheDocument();
+    expect(screen.getByText('Fruity & Floral single malts')).toBeInTheDocument();
   });
 
   it('renders selection badge and action buttons in select mode', () => {
@@ -58,7 +57,7 @@ describe('JournalLandingHeader Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/2 selected|2 ausgewählt/i)).toBeDefined();
+    expect(screen.getByText(/2 selected|2 ausgewählt/i)).toBeInTheDocument();
     const doneBtn = screen.getByRole('button', { name: /Fertig|Done/i });
     expect(doneBtn).toBeDefined();
     fireEvent.click(doneBtn);
@@ -123,7 +122,7 @@ describe('JournalLandingHeader Component', () => {
 
     await waitFor(() => {
       expect(onImportNotes).toHaveBeenCalledWith(mockFile);
-      expect(screen.getByText(/Successfully imported 4 note\(s\)!|4 Notiz\(en\) erfolgreich importiert!/i)).toBeDefined();
+      expect(screen.getByText(/Successfully imported 4 note\(s\)!|4 Notiz\(en\) erfolgreich importiert!/i)).toBeInTheDocument();
     });
   });
 });

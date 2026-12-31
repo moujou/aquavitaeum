@@ -5,7 +5,7 @@ import {
   getCategoryForRadarDimension,
   inferCategoryFromTagName,
   registerCustomFlavorIfMissing,
-} from '../spirit-flavor-taxonomy';
+} from '@/lib/taxonomy/flavor-taxonomy-service';
 import { CustomFlavorDescriptor } from '@/types/spirit.types';
 
 describe('spirit-flavor-taxonomy Custom Flavor & Categorization', () => {

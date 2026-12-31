@@ -5,7 +5,9 @@ import { Download, Upload, Trash2, CheckCircle2, AlertCircle, Sparkles, RefreshC
 import { Spirit } from '@/types/spirit.types';
 import { PageActionsDropdown } from '@/components/ui/PageActionsDropdown';
 import { useAiAssistantConfig } from '@/hooks/useAiAssistantConfig';
-import { exportSingleSpiritFile, parseSingleSpiritFile, formatSyncOrImportError } from '@/lib/google-drive-sync';
+import { exportSingleSpiritFile } from '@/lib/backup/backup-io';
+import { parseSingleSpiritFile } from '@/lib/backup/backup-codec';
+import { formatSyncOrImportError } from '@/lib/google-drive-sync';
 import { TranslationKey } from '@/lib/i18n/translations';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';

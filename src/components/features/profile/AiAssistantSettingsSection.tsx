@@ -16,32 +16,45 @@ import {
   Info,
 } from 'lucide-react';
 import {
-  getStoredAiApiKey,
+  AiModelPreference,
+  hasConfiguredAiApiKey,
   setStoredAiApiKey,
   removeStoredAiApiKey,
   getMaskedAiApiKey,
+  getStoredAiModelPreference,
+  setStoredAiModelPreference,
   testAiAssistantConnection,
 } from '@/services/ai-assistant-service';
 import { cn } from '@/lib/utils';
 
 export function AiAssistantSettingsSection() {
-  const { language } = useLanguage();
-  const [storedKey, setStoredKey] = useState<string | null>(() => {
-    return typeof window !== 'undefined' ? getStoredAiApiKey() : null;
+  const { language, t } = useLanguage();
+  // Never store the raw API key in React state (prevents inspection via React DevTools)
+  const [maskedKey, setMaskedKey] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return hasConfiguredAiApiKey() ? getMaskedAiApiKey() : null;
   });
   const [inputKey, setInputKey] = useState('');
   const [isEditing, setIsEditing] = useState<boolean>(() => {
-    return typeof window !== 'undefined' ? !getStoredAiApiKey() : true;
+    return typeof window !== 'undefined' ? !hasConfiguredAiApiKey() : true;
   });
   const [showKeyText, setShowKeyText] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [modelPreference, setModelPreference] = useState<AiModelPreference>(() => {
+    return typeof window !== 'undefined' ? getStoredAiModelPreference() : 'detailed';
+  });
+
+  const handleModelPreferenceChange = (pref: AiModelPreference) => {
+    setModelPreference(pref);
+    setStoredAiModelPreference(pref);
+  };
 
   useEffect(() => {
     const handleKeyChanged = () => {
-      const key = getStoredAiApiKey();
-      setStoredKey(key);
-      if (!key) {
+      const configured = hasConfiguredAiApiKey();
+      setMaskedKey(configured ? getMaskedAiApiKey() : null);
+      if (!configured) {
         setIsEditing(true);
       }
     };
@@ -62,15 +75,12 @@ export function AiAssistantSettingsSection() {
       const res = await testAiAssistantConnection(cleanKey, language as 'DE' | 'EN');
       if (res.success) {
         setStoredAiApiKey(cleanKey);
-        setStoredKey(cleanKey);
+        setMaskedKey(getMaskedAiApiKey(cleanKey));
         setInputKey('');
         setIsEditing(false);
         setTestResult({
           type: 'success',
-          message:
-            language === 'DE'
-              ? 'API-Key erfolgreich verifiziert und sicher auf diesem Gerät gespeichert!'
-              : 'API key successfully verified and securely stored on this device!',
+          message: t('aiKeySavedToast'),
         });
       } else {
         setTestResult({
@@ -90,11 +100,11 @@ export function AiAssistantSettingsSection() {
   };
 
   const handleLiveTest = async () => {
-    if (!storedKey) return;
+    if (!maskedKey) return;
     setIsTesting(true);
     setTestResult(null);
     try {
-      const res = await testAiAssistantConnection(storedKey, language as 'DE' | 'EN');
+      const res = await testAiAssistantConnection(undefined, language as 'DE' | 'EN');
       setTestResult({
         type: res.success ? 'success' : 'error',
         message: res.message,
@@ -112,19 +122,16 @@ export function AiAssistantSettingsSection() {
 
   const handleRemove = () => {
     removeStoredAiApiKey();
-    setStoredKey(null);
+    setMaskedKey(null);
     setInputKey('');
     setIsEditing(true);
     setTestResult({
       type: 'success',
-      message:
-        language === 'DE'
-          ? 'API-Key wurde von diesem Gerät entfernt.'
-          : 'API key has been removed from this device.',
+      message: t('aiKeyRemovedToast'),
     });
   };
 
-  const hasActiveKey = Boolean(storedKey && storedKey.length > 0);
+  const hasActiveKey = Boolean(maskedKey && maskedKey.length > 0);
 
   return (
     <div className="flex flex-col p-4 sm:p-5 border-t border-[var(--parchment-divider)] transition-colors">
@@ -150,7 +157,7 @@ export function AiAssistantSettingsSection() {
         {hasActiveKey && !isEditing && (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/30 text-[var(--forest-green)] text-xs font-mono font-semibold shrink-0 shadow-2xs">
             <CheckCircle2 size={13} className="shrink-0" />
-            <span>{language === 'DE' ? 'Aktiv' : 'Active'}</span>
+            <span>{t('aiActiveBadge')}</span>
           </div>
         )}
       </div>
@@ -163,10 +170,10 @@ export function AiAssistantSettingsSection() {
               <Key size={16} className="text-[var(--forest-green)] shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-mono text-[var(--sepia-text)] font-semibold truncate tracking-wider">
-                  {getMaskedAiApiKey(storedKey || '')}
+                  {maskedKey}
                 </p>
                 <p className="text-[11px] text-[var(--sepia-muted)] truncate">
-                  {language === 'DE' ? 'Lokal auf diesem Gerät gespeichert' : 'Stored locally on this device'}
+                  {t('aiStoredLocally')}
                 </p>
               </div>
             </div>
@@ -178,8 +185,8 @@ export function AiAssistantSettingsSection() {
                 onClick={handleLiveTest}
                 disabled={isTesting}
                 className="w-10 h-10 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:bg-black/5 text-[var(--sepia-text)] hover:text-[var(--forest-green)] flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Verbindung testen' : 'Test connection'}
-                aria-label={language === 'DE' ? 'Verbindung testen' : 'Test connection'}
+                title={t('aiTestConnectionTooltip')}
+                aria-label={t('aiTestConnectionTooltip')}
               >
                 <RefreshCw size={16} className={cn(isTesting && 'animate-spin text-[var(--forest-green)]')} />
               </button>
@@ -187,13 +194,14 @@ export function AiAssistantSettingsSection() {
               <button
                 type="button"
                 onClick={() => {
-                  setInputKey(storedKey || '');
+                  // Never pre-fill existing key back into editable DOM input
+                  setInputKey('');
                   setIsEditing(true);
                   setTestResult(null);
                 }}
                 className="w-10 h-10 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:bg-black/5 text-[var(--sepia-text)] hover:text-[var(--foreground)] flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Key ändern' : 'Edit key'}
-                aria-label={language === 'DE' ? 'Key ändern' : 'Edit key'}
+                title={t('aiEditKeyTooltip')}
+                aria-label={t('aiEditKeyTooltip')}
               >
                 <Edit2 size={16} />
               </button>
@@ -202,10 +210,55 @@ export function AiAssistantSettingsSection() {
                 type="button"
                 onClick={handleRemove}
                 className="w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] text-[var(--sepia-muted)] hover:text-red-700 hover:bg-red-500/10 hover:border-red-300 transition-all cursor-pointer shadow-xs active:scale-95 min-h-[40px]"
-                title={language === 'DE' ? 'Key entfernen' : 'Remove key'}
-                aria-label={language === 'DE' ? 'Key entfernen' : 'Remove key'}
+                title={t('aiRemoveKeyTooltip')}
+                aria-label={t('aiRemoveKeyTooltip')}
               >
                 <Trash2 size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* ── AI Analysis Quality / Quota Preference (Zone 2 Text-Only Segmented Toggle) ── */}
+          <div className="pt-3 border-t border-[var(--parchment-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-display font-semibold text-[var(--foreground)]">
+                {t('aiAnalysisMode')}
+              </p>
+              <p className="text-[11px] font-body text-[var(--sepia-muted)] mt-0.5">
+                {modelPreference === 'detailed' ? t('aiModeDetailedDesc') : t('aiModeFastDesc')}
+              </p>
+            </div>
+
+            <div
+              role="group"
+              aria-label={t('aiAnalysisMode')}
+              className="inline-flex p-0.5 rounded-lg bg-[var(--pub-bg-alt)]/70 border border-[var(--parchment-border)] shrink-0 self-start sm:self-auto"
+            >
+              <button
+                type="button"
+                onClick={() => handleModelPreferenceChange('detailed')}
+                aria-pressed={modelPreference === 'detailed'}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-display font-semibold transition-all cursor-pointer',
+                  modelPreference === 'detailed'
+                    ? 'bg-[var(--wood-selection)] text-white shadow-xs'
+                    : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
+                )}
+              >
+                {t('aiModeDetailed')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModelPreferenceChange('fast')}
+                aria-pressed={modelPreference === 'fast'}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-display font-semibold transition-all cursor-pointer',
+                  modelPreference === 'fast'
+                    ? 'bg-[var(--wood-selection)] text-white shadow-xs'
+                    : 'text-[var(--sepia-text)] hover:text-[var(--foreground)]'
+                )}
+              >
+                {t('aiModeFast')}
               </button>
             </div>
           </div>

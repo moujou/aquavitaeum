@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Trash2, Plus, Star, Upload } from 'lucide-react';
 import { WhiskyLogo } from '@/components/ui/WhiskyLogo';
 import { usePhotoUpload } from '@/hooks/usePhotoUpload';

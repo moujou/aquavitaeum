@@ -9,7 +9,7 @@ import { SpiritPhotoCarousel } from '@/components/features/photos/SpiritPhotoCar
 import { SpiritScanModal } from '@/components/features/scanner/SpiritScanModal';
 import { useTastingCardForm } from '@/hooks/useTastingCardForm';
 import { useLanguage } from '@/context/LanguageContext';
-import { useToast } from '@/context/ToastContext';
+import { useToastActions } from '@/context/ToastContext';
 import { useAiAssistantConfig } from '@/hooks/useAiAssistantConfig';
 import { cn } from '@/lib/utils';
 import { TastingHeaderSection } from './sections/TastingHeaderSection';
@@ -27,13 +27,12 @@ interface TastingCardProps {
 
 function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: TastingCardProps) {
   const { language, t } = useLanguage();
-  const { showToast } = useToast();
+  const { showToast } = useToastActions();
   const {
     spirit,
     saved,
     showDeleteModal,
     setShowDeleteModal,
-    stars,
     displayName,
     subtitleLocation,
     update,
@@ -146,7 +145,6 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
         {/* Full-Width Section 5: Score & Star Ratings */}
         <TastingRatingSection
           spirit={spirit}
-          stars={stars}
           update={update}
           t={t}
         />

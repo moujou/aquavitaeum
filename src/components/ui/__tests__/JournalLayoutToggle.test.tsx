@@ -6,8 +6,8 @@ describe('JournalLayoutToggle UI Component', () => {
   it('renders Open Manuscript View and Hardcover Books View buttons', () => {
     render(<JournalLayoutToggle value="manuscript" onChange={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: /Manuscript/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Hardcover/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Manuscript/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hardcover/i })).toBeInTheDocument();
   });
 
   it('triggers onChange with "bookshelf" when hardcover button is clicked', () => {

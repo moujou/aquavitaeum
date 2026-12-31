@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MobileBottomNav from '../MobileBottomNav';
@@ -26,8 +25,8 @@ describe('MobileBottomNav Component', () => {
       </LanguageProvider>
     );
 
-    expect(screen.getByRole('button', { name: /Journals|Notizbücher/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /You|Profil|Du/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Journals|Notizbücher/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /You|Profil|Du/i })).toBeInTheDocument();
   });
 
   it('triggers onEnterProfile when clicking profile tab from overview', () => {

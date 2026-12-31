@@ -86,7 +86,7 @@ describe('LocalizedDatePicker UI Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar' }));
 
-    expect(screen.getByRole('dialog', { name: 'Calendar' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
   });
 
   it('calls onChange with ISO date and closes popup when a day is selected from the calendar (EN)', () => {
@@ -122,7 +122,7 @@ describe('LocalizedDatePicker UI Component', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar' }));
-    expect(screen.getByRole('button', { name: 'Today' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
 
     // Switch to DE
     rerender(
@@ -135,6 +135,6 @@ describe('LocalizedDatePicker UI Component', () => {
     );
 
     // Popup re-renders with DE locale
-    expect(screen.getByRole('button', { name: 'Heute' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Heute' })).toBeInTheDocument();
   });
 });

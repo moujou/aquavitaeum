@@ -59,7 +59,7 @@ export function useMultiSelect(onSelectModeChange?: (active: boolean) => void): 
   }, []);
 
   const handleTouchStart = useCallback(
-    (e: React.TouchEvent, id: string) => {
+    (_e: React.TouchEvent, id: string) => {
       if (isSelectMode) {
         // Already in select mode: a tap will toggle via onClick; just ensure ref is clear.
         longPressActive.current = false;

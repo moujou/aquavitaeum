@@ -6,6 +6,9 @@ import {
   removeStoredAiApiKey,
   getMaskedAiApiKey,
   hasConfiguredAiApiKey,
+  getStoredAiModelPreference,
+  setStoredAiModelPreference,
+  getModelCandidates,
   analyzeSpiritFromText,
   analyzeSpiritFromImage,
   testAiAssistantConnection,
@@ -311,6 +314,67 @@ describe('AI Assistant Service (ai-assistant-service.ts)', () => {
       await expect(analyzeSpiritFromImage('data:image/jpeg;base64,...')).rejects.toThrow(
         /Kein KI-Schlüssel hinterlegt/
       );
+    });
+  });
+
+  describe('Model Waterfall, Preference & Automatic 429 Quota Fallback', () => {
+    it('prioritizes full Flash in detailed mode and Flash-Lite in fast mode', () => {
+      expect(getStoredAiModelPreference()).toBe('detailed');
+      const detailed = getModelCandidates('detailed');
+      expect(detailed[0]).toBe('gemini-3.8-flash');
+      expect(detailed.indexOf('gemini-3-flash')).toBeLessThan(detailed.indexOf('gemini-3.5-flash-lite'));
+
+      setStoredAiModelPreference('fast');
+      expect(getStoredAiModelPreference()).toBe('fast');
+      const fast = getModelCandidates('fast');
+      expect(fast[0]).toBe('gemini-3.5-flash-lite');
+    });
+
+    it('seamlessly falls back to next model family when primary model returns 429 rate limit', async () => {
+      setStoredAiApiKey('test_free_tier_key');
+      const calledUrls: string[] = [];
+
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        calledUrls.push(url);
+        // First model hits free-tier 429 limit -> second model succeeds
+        if (calledUrls.length === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 429,
+            json: async () => ({ error: { message: 'RESOURCE_EXHAUSTED' } }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        name: 'Ardbeg Uigeadail',
+                        distillery: 'Ardbeg',
+                        spiritType: 'Single Malt Scotch',
+                        abv: 54.2,
+                        suggestedNoseTags: ['Torf', 'Rosine', 'Leder', 'Espresso', 'Vanille'],
+                        suggestedTasteTags: ['Sherry', 'Rauch', 'Schokolade', 'Eiche', 'Pfeffer'],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        });
+      });
+
+      const result = await analyzeSpiritFromText('Ardbeg Uigeadail', { language: 'DE' });
+      expect(result.name).toBe('Ardbeg Uigeadail');
+      expect(result.suggestedNoseTags?.length).toBe(5);
+      expect(calledUrls.length).toBe(2);
+      expect(calledUrls[0]).toContain('gemini-3.8-flash');
+      expect(calledUrls[1]).toContain('gemini-3-flash');
     });
   });
 });

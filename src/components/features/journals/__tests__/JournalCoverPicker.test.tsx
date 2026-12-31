@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '@/context/LanguageContext';
@@ -15,9 +14,9 @@ describe('JournalCoverPicker', () => {
         <JournalCoverPicker onChange={vi.fn()} />
       </LanguageProvider>
     );
-    expect(screen.getByText(/Cover Photo/i)).toBeDefined();
-    expect(screen.getByText(/No cover selected/i)).toBeDefined();
-    expect(screen.getByText(/Choose Photo|Foto wählen/i)).toBeDefined();
+    expect(screen.getByText(/Cover Photo/i)).toBeInTheDocument();
+    expect(screen.getByText(/No cover selected/i)).toBeInTheDocument();
+    expect(screen.getByText(/Choose Photo|Foto wählen/i)).toBeInTheDocument();
   });
 
   it('renders image preview and allows removing it', () => {
@@ -54,8 +53,8 @@ describe('JournalCoverPicker', () => {
     const invalidFile = new File(['hello'], 'document.pdf', { type: 'application/pdf' });
     fireEvent.change(input, { target: { files: [invalidFile] } });
 
-    expect(screen.getByRole('alert')).toBeDefined();
-    expect(screen.getByText(/document\.pdf/i)).toBeDefined();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText(/document\.pdf/i)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -71,8 +70,8 @@ describe('JournalCoverPicker', () => {
     const largeFile = new File([new ArrayBuffer(6 * 1024 * 1024)], 'giant.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [largeFile] } });
 
-    expect(screen.getByRole('alert')).toBeDefined();
-    expect(screen.getByText(/giant\.png/i)).toBeDefined();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText(/giant\.png/i)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 

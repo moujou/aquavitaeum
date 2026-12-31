@@ -25,21 +25,21 @@ describe('SpiritScanModal Integration', () => {
 
   it('renders modal title and tab switchers when open', () => {
     renderModal();
-    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Photo|Foto/i }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /Search|Name/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Barcode/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Search|Name/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Barcode/i })).toBeInTheDocument();
   });
 
   it('switches between tabs cleanly', () => {
     renderModal();
     const searchTabBtn = screen.getByRole('button', { name: /Search|Name/i });
     fireEvent.click(searchTabBtn);
-    expect(screen.getByTestId('spirit-search-submit-btn')).toBeDefined();
+    expect(screen.getByTestId('spirit-search-submit-btn')).toBeInTheDocument();
 
     const barcodeTabBtn = screen.getByRole('button', { name: /Barcode/i });
     fireEvent.click(barcodeTabBtn);
-    expect(screen.getByTestId('spirit-barcode-submit-btn')).toBeDefined();
+    expect(screen.getByTestId('spirit-barcode-submit-btn')).toBeInTheDocument();
   });
 
   it('performs text analysis and applies the result in full mode', async () => {
@@ -67,7 +67,7 @@ describe('SpiritScanModal Integration', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Springbank 10')).toBeDefined();
+      expect(screen.getByText('Springbank 10')).toBeInTheDocument();
     });
 
     // Toggle apply mode to full if toggle exists
@@ -94,7 +94,7 @@ describe('SpiritScanModal Integration', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Quota reached/)).toBeDefined();
+      expect(screen.getByText(/Quota reached/)).toBeInTheDocument();
     });
   });
 

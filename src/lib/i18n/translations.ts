@@ -7,6 +7,13 @@ export const TRANSLATIONS = {
     appTitle: 'Aqua Vitaeum',
     appSubtitle: 'Fine Spirits Journal',
     uncasking: 'Uncasking…',
+    loadingPhrase1: 'Uncorking the bottle…',
+    loadingPhrase2: 'Pouring a dram…',
+    loadingPhrase3: 'Swirling the nosing glass…',
+    loadingPhrase4: 'Letting the spirit breathe…',
+    loadingPhrase5: 'Drawing a cask sample…',
+    loadingPhrase6: 'Unlocking the cellar…',
+    loadingPhrase7: 'Opening the tasting ledger…',
     inJournal: 'in journal',
 
     // Collection Sidebar
@@ -500,12 +507,37 @@ export const TRANSLATIONS = {
     applyModeFullDesc: 'Also populates official notes (nose, palate, finish), flavor tags, and estimated intensities (1–10) as inspiration.',
     tastingNotesPreviewTitle: 'Preview',
     tastingNotesPreviewSubtitle: 'Includes radar & aroma intensities',
+
+    // Navigation & Global Search (Phase 4 i18n consolidation)
+    noteSingular: 'Note',
+    notePlural: 'Notes',
+    selectModeActive: 'Selection Mode Active',
+    selectModeShort: 'Select Mode',
+    aiAnalysisMode: 'Analysis Mode',
+    aiModeDetailed: 'Detailed',
+    aiModeDetailedDesc: 'Detailed profile with automatic quota fallback',
+    aiModeFast: 'Quota Saver',
+    aiModeFastDesc: 'Fast analysis with maximum daily quota',
+    aiStoredLocally: 'Stored locally on this device',
+    aiActiveBadge: 'Active',
+    aiTestConnectionTooltip: 'Test connection',
+    aiEditKeyTooltip: 'Edit key',
+    aiRemoveKeyTooltip: 'Remove key',
+    aiKeySavedToast: 'API key successfully verified and securely stored on this device!',
+    aiKeyRemovedToast: 'API key has been removed from this device.',
   },
   DE: {
     // Header & Brand
     appTitle: 'Aqua Vitaeum',
     appSubtitle: 'Edelspirituosen Journal',
     uncasking: 'Öffne Fass…',
+    loadingPhrase1: 'Entkorke Flasche…',
+    loadingPhrase2: 'Gieße einen Dram ein…',
+    loadingPhrase3: 'Schwenke das Nosing-Glas…',
+    loadingPhrase4: 'Lasse den Whisky atmen…',
+    loadingPhrase5: 'Ziehe eine Fassprobe…',
+    loadingPhrase6: 'Öffne den Fasskeller…',
+    loadingPhrase7: 'Blättere im Verkostungsbuch…',
     inJournal: 'im Journal',
 
     // Collection Sidebar
@@ -999,46 +1031,74 @@ export const TRANSLATIONS = {
     applyModeFullDesc: 'Füllt zusätzlich offizielle Notizen (Nase, Geschmack, Abgang), Aroma-Tags sowie geschätzte Intensitäten (1–10) als Inspiration ein.',
     tastingNotesPreviewTitle: 'Vorschau',
     tastingNotesPreviewSubtitle: 'Inklusive Radar- & Aromastärken',
+
+    // Navigation & Global Search (Phase 4 i18n consolidation)
+    noteSingular: 'Notiz',
+    notePlural: 'Notizen',
+    selectModeActive: 'Auswahlmodus aktiv',
+    selectModeShort: 'Auswahlmodus',
+    aiAnalysisMode: 'Analyse-Modus',
+    aiModeDetailed: 'Detailliert',
+    aiModeDetailedDesc: 'Ausführliches Profil mit automatischem Kontingent-Fallback',
+    aiModeFast: 'Sparsam',
+    aiModeFastDesc: 'Schnelle Analyse mit maximalem Tageskontingent',
+    aiStoredLocally: 'Lokal auf diesem Gerät gespeichert',
+    aiActiveBadge: 'Aktiv',
+    aiTestConnectionTooltip: 'Verbindung testen',
+    aiEditKeyTooltip: 'Key ändern',
+    aiRemoveKeyTooltip: 'Key entfernen',
+    aiKeySavedToast: 'API-Key erfolgreich verifiziert und sicher auf diesem Gerät gespeichert!',
+    aiKeyRemovedToast: 'API-Key wurde von diesem Gerät entfernt.',
   },
 } as const;
 
 export type TranslationKey = keyof typeof TRANSLATIONS.EN;
 
+const TRANSLATION_TABLES: Record<Language, Record<string, string>> = TRANSLATIONS;
+
+function lookupPrefixedTranslation(prefix: string, rawKey: string, lang: Language, fallback: string): string {
+  const fullKey = `${prefix}_${rawKey}`;
+  return TRANSLATION_TABLES[lang]?.[fullKey] ?? fallback;
+}
+
 export function t(key: TranslationKey, lang: Language): string {
   return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.EN[key] ?? key;
 }
 
+/** Plural-aware translation helper (singular when count === 1, otherwise plural). */
+export function tn(
+  singularKey: TranslationKey,
+  pluralKey: TranslationKey,
+  count: number,
+  lang: Language
+): string {
+  return count === 1 ? t(singularKey, lang) : t(pluralKey, lang);
+}
+
 export function translateColour(colour: string, lang: Language): string {
-  const normalizedKey = `colour_${colour.replace(/\s+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? colour;
+  return lookupPrefixedTranslation('colour', colour.replace(/\s+/g, '_'), lang, colour);
 }
 
 export function translateGlance(glance: string, lang: Language): string {
-  const normalizedKey = `glance_${glance.replace(/\s+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? glance;
+  return lookupPrefixedTranslation('glance', glance.replace(/\s+/g, '_'), lang, glance);
 }
 
 export function translateRadarDimension(dim: string, lang: Language): string {
-  const normalizedKey = `radar_${dim.toLowerCase()}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? dim;
+  return lookupPrefixedTranslation('radar', dim.toLowerCase(), lang, dim);
 }
 
 export function translateTastingAddition(addition: string, lang: Language): string {
-  const normalizedKey = `addition_${addition.replace(/\s+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? addition;
+  return lookupPrefixedTranslation('addition', addition.replace(/\s+/g, '_'), lang, addition);
 }
 
 export function translateCharacteristic(char: string, lang: Language): string {
-  const normalizedKey = `char_${char.replace(/[-\s]+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? char;
+  return lookupPrefixedTranslation('char', char.replace(/[-\s]+/g, '_'), lang, char);
 }
 
 export function translateFinishCharacter(char: string, lang: Language): string {
-  const normalizedKey = `finishChar_${char.replace(/[&\s-]+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? char;
+  return lookupPrefixedTranslation('finishChar', char.replace(/[&\s-]+/g, '_'), lang, char);
 }
 
 export function translateBarRole(role: string, lang: Language): string {
-  const normalizedKey = `barRole_${role.replace(/[&\s-]+/g, '_')}` as TranslationKey;
-  return TRANSLATIONS[lang]?.[normalizedKey] ?? role;
+  return lookupPrefixedTranslation('barRole', role.replace(/[&\s-]+/g, '_'), lang, role);
 }

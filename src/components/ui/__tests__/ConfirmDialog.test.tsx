@@ -31,11 +31,11 @@ describe('ConfirmDialog Component', () => {
       />,
     );
 
-    expect(screen.getByText('Delete Tasting Note?')).toBeDefined();
-    expect(screen.getByText('Cannot be undone')).toBeDefined();
-    expect(screen.getByText('Are you sure you want to delete this note?')).toBeDefined();
-    expect(screen.getByText('Yes, Delete')).toBeDefined();
-    expect(screen.getByText('Cancel')).toBeDefined();
+    expect(screen.getByText('Delete Tasting Note?')).toBeInTheDocument();
+    expect(screen.getByText('Cannot be undone')).toBeInTheDocument();
+    expect(screen.getByText('Are you sure you want to delete this note?')).toBeInTheDocument();
+    expect(screen.getByText('Yes, Delete')).toBeInTheDocument();
+    expect(screen.getByText('Cancel')).toBeInTheDocument();
   });
 
   it('calls onConfirm when confirm button is clicked', () => {
