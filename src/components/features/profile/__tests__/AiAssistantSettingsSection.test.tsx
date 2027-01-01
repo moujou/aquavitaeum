@@ -20,7 +20,7 @@ describe('AiAssistantSettingsSection', () => {
 
   it('renders API key input when no key is stored', () => {
     renderSection();
-    expect(screen.getByText(/Cask & Spirit Assistent|Cask & Spirit Assistant/)).toBeInTheDocument();
+    expect(screen.getByText(/KI-Analyse|AI Analysis/)).toBeInTheDocument();
     expect(screen.getByPlaceholderText('AIzaSy...')).toBeInTheDocument();
     expect(screen.getByText(/Speichern|Save/i)).toBeInTheDocument();
   });

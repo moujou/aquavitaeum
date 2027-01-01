@@ -58,7 +58,6 @@ Aqua Vitaeum is configured for **Static HTML Export Mode** (`output: "export"` i
 - **Automated CI/CD Workflows**:
   - `.github/workflows/ci.yml`: `Build & Code Quality` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and static build validation on every Pull Request.
   - `.github/workflows/deploy.yml`: `Production Deployment` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and deploys the static build artifact to GitHub Pages on every push to `main`.
-  - `.github/dependabot.yml`: Automated weekly dependency & GitHub Actions security updates.
 
 ---
 
@@ -130,7 +129,7 @@ Aqua Vitaeum bietet eine **100% serverlose, datenschutzfreundliche Cloud-Synchro
   ```
 - **Modulare Sync-Engine (`DriveClient` & `DriveSyncEngine`)**:
   - Vollständige `nextPageToken`-Paginierung (`pageSize=1000`), verlustfreie Zusammenführung doppelt angelegter Journal-Ordner vor dem Löschen sowie Datensatz-basiertes Last-Write-Wins über `appProperties.recordUpdatedAt` (verhindert unnötige Re-Downloads durch Google-Drive-Uhrzeitabweichungen).
-  - OAuth-Access-Tokens werden ausschließlich im Arbeitsspeicher (`useRef`) gehalten und bei Ablauf still via Google Identity Services erneuert (kein Persistieren von OAuth-Tokens in `localStorage`).
+  - OAuth-Access-Tokens werden ausschließlich im Arbeitsspeicher (`useRef`) gehalten und nur nach bewusster Nutzeraktion angefordert — kein Persistieren von OAuth-Tokens in `localStorage` und keine ungefragten Google-Popups bei Seiten-Refresh oder Ablauf.
 - **Aroma-Katalog Cloud Sync (`aroma-catalog-store.ts` & `aroma-catalog-sync.ts`)**:
   - Modularer OOP-Aufbau aus `AromaCatalogStore` (persistiert in Dexie v5 `db.aromaCatalog`), `AromaCatalogMerger` und `AromaCatalogDriveSync`: synchronisiert eigene Aromen, Standard-Overrides, Haupt- und Unterkategorien über `_aroma_catalog.json` mit eintragsweisem Last-Write-Wins-Merge (`id` + `updatedAt`) und Tombstone-Löschungen.
   - Wird zusätzlich im lokalen JSON-Vollbackup (`downloadLocalBackupFile` / `importLocalBackupFile`) mitgesichert.

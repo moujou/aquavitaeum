@@ -323,8 +323,8 @@ export const TRANSLATIONS = {
     radar_woody: 'Oak & Wood',
     radar_winey: 'Dried Fruit & Wine',
     radar_chocolate: 'Chocolate',
-    cellarEmptyTitle: 'Your Cellar is Empty',
-    cellarEmptySubtitle: 'Start recording your collection by clicking "New Note" in the sidebar.',
+    cellarEmptyTitle: 'This Journal is Empty',
+    cellarEmptySubtitle: 'Open the first page and record your first tasting.',
 
     // Welcome Screen
     welcomeTitle: 'Aqua Vitaeum',
@@ -401,13 +401,11 @@ export const TRANSLATIONS = {
     exportLocalJson: 'Export JSON Backup',
     importLocalJson: 'Import JSON Backup',
     exportSingleNote: 'Export',
-    importSingleNote: 'Import',
     exportJournal: 'Export Journal',
     exportJournals: 'Export',
     importJournal: 'Import Journal',
     journalImportSuccess: 'Journal imported successfully',
     journalImportError: 'Invalid or corrupt journal file',
-    noteImportSuccess: 'Tasting note imported successfully',
     noteImportError: 'Invalid or corrupt tasting note file',
     privacyNoteGoogle: '100% Private: Your tasting notes and journals are saved directly to your personal Google Drive. No developer or third-party servers are used.',
 
@@ -444,7 +442,6 @@ export const TRANSLATIONS = {
     backToJournalOverview: 'Back to Journal Overview',
     scaleZeroToTen: '0-10 Scale',
     actionsTitle: 'Actions',
-    cardActionsTitle: 'Note Actions',
     renameAction: 'Rename',
     deleteAction: 'Delete',
     saveAction: 'Save',
@@ -457,7 +454,7 @@ export const TRANSLATIONS = {
     syncPushedPulled: '{pushed} uploaded, {pulled} downloaded',
     syncSuccessImport: '{spirits} Tastings & {journals} Journals imported!',
     syncLastSyncedFormatted: 'Synced ({time})',
-    aiAssistantTitle: 'AI Tasting Assistant',
+    aiAssistantTitle: 'AI Analysis',
     aiAssistantDesc: 'Automatic label scanning and flavor analysis via Google Gemini API',
     aiKeyStoredLocally: 'Key is stored locally on device',
     aiTestConnection: 'Test Connection',
@@ -473,8 +470,6 @@ export const TRANSLATIONS = {
     livePreviewHeader: 'Preview',
     scanAgain: 'Scan Again',
     applyToNote: 'Apply',
-    analyzeBottleAi: 'AI Bottle Analysis',
-    analyzeAndSnapBottle: 'AI Bottle Analysis',
     uploadPhoto: 'Upload',
 
     // Theme & Appearance
@@ -847,8 +842,8 @@ export const TRANSLATIONS = {
     radar_woody: 'Eichenholz & Fass',
     radar_winey: 'Trockenobst & Wein',
     radar_chocolate: 'Schokolade',
-    cellarEmptyTitle: 'Dein Keller ist leer',
-    cellarEmptySubtitle: 'Beginne mit deiner Sammlung, indem du im Seitenmenü auf "Neue Notiz" klickst.',
+    cellarEmptyTitle: 'Dieses Journal ist noch leer',
+    cellarEmptySubtitle: 'Schlage die erste Seite auf und halte deine erste Verkostung fest.',
 
     // Welcome Screen
     welcomeTitle: 'Aqua Vitaeum',
@@ -924,14 +919,12 @@ export const TRANSLATIONS = {
     welcomePrivacyHint: '100% Privat: Deine Notizen bleiben lokal auf deinem Gerät oder in deinem persönlichen Google Drive.',
     exportLocalJson: 'JSON-Backup exportieren',
     importLocalJson: 'JSON-Backup importieren',
-    exportSingleNote: 'Export',
-    importSingleNote: 'Import',
+    exportSingleNote: 'Exportieren',
     exportJournal: 'Journal exportieren',
     exportJournals: 'Export',
     importJournal: 'Journal importieren',
     journalImportSuccess: 'Journal erfolgreich importiert',
     journalImportError: 'Ungültige oder beschädigte Journal-Datei',
-    noteImportSuccess: 'Verkostungsnotiz erfolgreich importiert',
     noteImportError: 'Ungültige oder beschädigte Notiz-Datei',
     privacyNoteGoogle: '100% Privat: Deine Verkostungsnotizen und Journals werden direkt in deinem persönlichen Google Drive gespeichert. Es werden keine Server von Drittanbietern oder Entwicklern verwendet.',
 
@@ -968,7 +961,6 @@ export const TRANSLATIONS = {
     backToJournalOverview: 'Zurück zur Übersicht',
     scaleZeroToTen: 'Skala 0-10',
     actionsTitle: 'Aktionen',
-    cardActionsTitle: 'Notiz-Aktionen',
     renameAction: 'Umbenennen',
     deleteAction: 'Löschen',
     saveAction: 'Speichern',
@@ -981,7 +973,7 @@ export const TRANSLATIONS = {
     syncPushedPulled: '{pushed} hochgeladen, {pulled} geladen',
     syncSuccessImport: '{spirits} Tastings & {journals} Journals importiert!',
     syncLastSyncedFormatted: 'Synchronisiert ({time})',
-    aiAssistantTitle: 'KI Tasting-Assistent',
+    aiAssistantTitle: 'KI-Analyse',
     aiAssistantDesc: 'Automatische Etiketterkennung und Aromenanalyse über Google Gemini API',
     aiKeyStoredLocally: 'Key wird nur lokal auf dem Gerät gespeichert',
     aiTestConnection: 'Verbindung testen',
@@ -997,8 +989,6 @@ export const TRANSLATIONS = {
     livePreviewHeader: 'Vorschau',
     scanAgain: 'Neu scannen',
     applyToNote: 'Übernehmen',
-    analyzeBottleAi: 'KI-Flaschenanalyse',
-    analyzeAndSnapBottle: 'KI-Flaschenanalyse',
     uploadPhoto: 'Hochladen',
 
     // Theme & Appearance

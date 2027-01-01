@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Journal } from '@/types/spirit.types';
+import { Journal, Spirit } from '@/types/spirit.types';
 import { db } from '@/lib/db';
 import {
   notifyDataMutated,
@@ -23,6 +23,12 @@ export type { JournalWithStats, RecentSpiritItem, TopDramItem, TopFlavorItem };
 
 let dexieV5Hydrated = false;
 
+interface LiveJournalsSnapshot {
+  journals: JournalWithStats[];
+  allSpirits: Spirit[];
+  spiritsByJournal: ReadonlyMap<string, Spirit[]>;
+}
+
 export function useJournals() {
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -34,17 +40,43 @@ export function useJournals() {
     void aromaCatalogStore.hydrateFromDexie();
   }, []);
 
-  // Reactive Dexie live query: automatically updates whenever journals or spirits change in IndexedDB
-  const liveJournals = useLiveQuery(async () => {
+  // Reactive Dexie live query: automatically updates whenever journals or spirits change in IndexedDB.
+  // Also groups spirits by journalId in memory so opening any journal renders in 0ms without re-reading IndexedDB.
+  const liveSnapshot = useLiveQuery(async (): Promise<LiveJournalsSnapshot> => {
     try {
       const [allJournals, allSpirits] = await Promise.all([
         db.journals.toArray(),
         db.spirits.toArray(),
       ]);
-      return computeJournalsWithStats(allJournals, allSpirits);
+
+      const spiritsByJournal = new Map<string, Spirit[]>();
+      for (const journal of allJournals) {
+        spiritsByJournal.set(journal.id, []);
+      }
+      for (const spirit of allSpirits) {
+        const bucket = spiritsByJournal.get(spirit.journalId);
+        if (bucket) {
+          bucket.push(spirit);
+        } else {
+          spiritsByJournal.set(spirit.journalId, [spirit]);
+        }
+      }
+      for (const list of spiritsByJournal.values()) {
+        list.sort((a, b) => (b.dateTasted || '').localeCompare(a.dateTasted || ''));
+      }
+
+      return {
+        journals: computeJournalsWithStats(allJournals, allSpirits),
+        allSpirits,
+        spiritsByJournal,
+      };
     } catch (err) {
       console.warn('Aqua Vitaeum: Failed to load journals from IndexedDB.', err);
-      return [] as JournalWithStats[];
+      return {
+        journals: [] as JournalWithStats[],
+        allSpirits: [] as Spirit[],
+        spiritsByJournal: new Map<string, Spirit[]>(),
+      };
     }
   }, [refreshTick]);
 
@@ -125,8 +157,10 @@ export function useJournals() {
   }, []);
 
   return {
-    journals: liveJournals ?? [],
-    isLoading: liveJournals === undefined,
+    journals: liveSnapshot?.journals ?? [],
+    allSpirits: liveSnapshot?.allSpirits,
+    spiritsByJournal: liveSnapshot?.spiritsByJournal,
+    isLoading: liveSnapshot === undefined,
     createJournal,
     renameJournal,
     deleteJournal,

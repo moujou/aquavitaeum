@@ -1,24 +1,31 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { Filter } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { JournalWithStats } from '@/hooks/useJournals';
 import { Spirit, NoteSortOption, NoteFilterState } from '@/types/spirit.types';
+import type { SpiritApplyMode } from '@/types/scan.types';
 import { OverviewLayout } from '@/hooks/useLayoutPreference';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { exportJournalsToFile, exportSpiritsToFile } from '@/lib/backup/backup-io';
 import { importSpiritsIntoJournal } from '@/lib/backup/backup-codec';
 import { notifyDataMutated } from '@/lib/sync-events';
-import { SpiritScanModal, SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
+import { formatSpiritDisplayName } from '@/lib/spirit-utils';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
 import { JournalLandingHeader } from './JournalLandingHeader';
 import { NoteEmptyState } from './NoteEmptyState';
 import { NoteListView } from './layouts/NoteListView';
 import { NoteGridView } from './layouts/NoteGridView';
 import AppLoader from '@/components/ui/AppLoader';
+
+const SpiritScanModal = dynamic(
+  () => import('@/components/features/scanner/SpiritScanModal').then((m) => m.SpiritScanModal),
+  { ssr: false }
+);
 
 interface JournalLandingPageProps {
   journal: JournalWithStats;
@@ -51,6 +58,19 @@ export function JournalLandingPage({
   const { t, language } = useLanguage();
   const { showToast } = useToast();
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
+  const [pendingDeleteSpirit, setPendingDeleteSpirit] = useState<Spirit | null>(null);
+
+  const handleRequestDelete = (id: string) => {
+    setPendingDeleteSpirit(spirits.find((s) => s.id === id) ?? null);
+  };
+
+  const handleConfirmSingleDelete = async () => {
+    if (!pendingDeleteSpirit) return;
+    const id = pendingDeleteSpirit.id;
+    setPendingDeleteSpirit(null);
+    await onDeleteSpirit(id);
+    showToast(language === 'DE' ? 'Notiz gelöscht' : 'Note deleted', 'info');
+  };
 
   // ── Sorting state (persisted in localStorage) ─────────────────────────────
   const [sortBy, setSortBy] = useState<NoteSortOption>(() => {
@@ -249,6 +269,7 @@ export function JournalLandingPage({
             <NoteListView
               spirits={sortedAndFilteredSpirits}
               onSelect={onSelectSpirit}
+              onRequestDelete={handleRequestDelete}
               {...selectModeProps}
             />
           )}
@@ -256,6 +277,7 @@ export function JournalLandingPage({
             <NoteGridView
               spirits={sortedAndFilteredSpirits}
               onSelect={onSelectSpirit}
+              onRequestDelete={handleRequestDelete}
               {...selectModeProps}
             />
           )}
@@ -294,12 +316,37 @@ export function JournalLandingPage({
         onCancel={() => setConfirmBulkDelete(false)}
       />
 
-      {/* AI Assistant Spirit Scan Modal */}
-      <SpiritScanModal
-        isOpen={isScanModalOpen}
-        onClose={() => setIsScanModalOpen(false)}
-        onApply={handleApplyScan}
+      {/* Single Note Delete Confirm Dialog (desktop hover quick-action) */}
+      <ConfirmDialog
+        isOpen={pendingDeleteSpirit !== null}
+        title={t('deleteModalTitle')}
+        subtitle={t('deleteModalSubtitle')}
+        message={
+          <>
+            {t('deleteModalMessage')}{' '}
+            <strong className="font-semibold text-[var(--foreground)]">
+              {pendingDeleteSpirit ? formatSpiritDisplayName(pendingDeleteSpirit) : ''}
+            </strong>
+            ?
+          </>
+        }
+        confirmLabel={t('confirmDelete')}
+        cancelLabel={t('cancel')}
+        closeLabel={t('close')}
+        onConfirm={() => {
+          void handleConfirmSingleDelete();
+        }}
+        onCancel={() => setPendingDeleteSpirit(null)}
       />
+
+      {/* AI Assistant Spirit Scan Modal (chunk loaded lazily only when opened) */}
+      {isScanModalOpen && (
+        <SpiritScanModal
+          isOpen={isScanModalOpen}
+          onClose={() => setIsScanModalOpen(false)}
+          onApply={handleApplyScan}
+        />
+      )}
     </div>
   );
 }

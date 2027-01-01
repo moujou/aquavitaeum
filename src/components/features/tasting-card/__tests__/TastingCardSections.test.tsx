@@ -13,8 +13,7 @@ describe('Modular OO Tasting Card Sections', () => {
   const sampleSpirit = MOCK_SPIRITS[0];
 
   describe('TastingHeaderSection', () => {
-    it('renders distillery badge, title, subtitle and spirit type with gear actions menu', () => {
-      const deleteFn = vi.fn();
+    it('renders a clean title banner with spirit type, title and subtitle (no action chrome)', () => {
       const mockT = (key: string) => key;
 
       render(
@@ -23,7 +22,6 @@ describe('Modular OO Tasting Card Sections', () => {
             spirit={sampleSpirit}
             displayName="Laphroaig 10"
             subtitleLocation="Islay, Scotland"
-            onDelete={deleteFn}
             t={mockT}
           />
         </LanguageProvider>
@@ -32,10 +30,7 @@ describe('Modular OO Tasting Card Sections', () => {
       expect(screen.getByText('Single Malt Scotch')).toBeInTheDocument();
       expect(screen.getByText('Laphroaig 10')).toBeInTheDocument();
       expect(screen.getByText('Islay, Scotland')).toBeInTheDocument();
-
-      // Check gear menu button
-      const gearBtn = screen.getByRole('button', { name: /note actions|notiz-aktionen|card actions|karten-aktionen|cardactionstitle/i });
-      expect(gearBtn).toBeDefined();
+      expect(screen.queryByRole('button')).toBeNull();
     });
   });
 
@@ -195,7 +190,7 @@ describe('Modular OO Tasting Card Sections', () => {
       expect(cardElement?.className).not.toContain('animate-fade-in-up');
     });
 
-    it('handles delete flow via gear menu and confirm modal', async () => {
+    it('opens the toolbar actions dropdown above the card and handles delete via confirm modal', () => {
       const deleteFn = vi.fn();
       render(
         <LanguageProvider>
@@ -206,13 +201,14 @@ describe('Modular OO Tasting Card Sections', () => {
         </LanguageProvider>
       );
 
-      const gearBtn = screen.getByRole('button', { name: /note actions|notiz-aktionen|card actions|karten-aktionen/i });
-      fireEvent.click(gearBtn);
+      // Actions sit inside the consistent top [...] dropdown above the parchment card
+      const actionsTrigger = screen.getByRole('button', { name: /^(Actions|Aktionen)$/i });
+      fireEvent.click(actionsTrigger);
 
-      const deleteMenuItem = screen.getByRole('button', { name: /delete|löschen/i });
-      fireEvent.click(deleteMenuItem);
+      expect(screen.getByRole('button', { name: /^(Export|Exportieren)$/i })).toBeInTheDocument();
 
-      expect(screen.getByRole('button', { name: /^Delete$|^Löschen$/i })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^(Delete|Löschen)$/i }));
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     });
 
     it('shows subtle corner auto-save indicator on edit and triggers a single "Note saved" toast on unmount', () => {

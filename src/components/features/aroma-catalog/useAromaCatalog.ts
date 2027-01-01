@@ -53,35 +53,41 @@ import type {
 
 interface UseAromaCatalogOptions {
   journals: JournalWithStats[];
+  preloadedSpirits?: Spirit[];
   searchQuery: string;
   selectedCategoryId: string;
 }
 
 export function useAromaCatalog({
   journals,
+  preloadedSpirits,
   searchQuery,
   selectedCategoryId,
 }: UseAromaCatalogOptions) {
   const { language } = useLanguage();
   const { showToast } = useToastActions();
   const effectiveTaxonomy = useFlavorTaxonomy();
-  const [allSpirits, setAllSpirits] = useState<Spirit[]>([]);
+  const [localSpirits, setLocalSpirits] = useState<Spirit[]>([]);
+  const hasPreloaded = preloadedSpirits !== undefined;
+  const allSpirits = preloadedSpirits ?? localSpirits;
 
   const loadSpirits = useCallback(async () => {
+    if (hasPreloaded) return;
     try {
       const spirits = await getAllSpirits();
-      setAllSpirits(spirits);
+      setLocalSpirits(spirits);
     } catch {
       // ignore in environments without full indexedDB
     }
-  }, []);
+  }, [hasPreloaded]);
 
   useEffect(() => {
+    if (hasPreloaded) return;
     let active = true;
     const refresh = () => {
       getAllSpirits()
         .then((spirits) => {
-          if (active) setAllSpirits(spirits);
+          if (active) setLocalSpirits(spirits);
         })
         .catch(() => {
           // ignore in environments without full indexedDB
@@ -96,7 +102,7 @@ export function useAromaCatalog({
       window.removeEventListener(DATA_MUTATED_EVENT, refresh);
       window.removeEventListener(REMOTE_SYNC_COMPLETED_EVENT, refresh);
     };
-  }, []);
+  }, [hasPreloaded]);
 
   // Derived from effectiveTaxonomy so updates whenever AromaCatalogStore mutates
   const { customFlavors, customSubcategories } = useMemo(() => {

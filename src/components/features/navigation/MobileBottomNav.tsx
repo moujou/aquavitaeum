@@ -63,12 +63,11 @@ export default function MobileBottomNav({
       <button
         type="button"
         onClick={() => {
-          if (activeView === 'journal-detail') {
+          if (activeView === 'journal-landing' || activeView === 'journal-detail') {
             handleNewNote();
-            if (setIsMobileDrawerOpen) setIsMobileDrawerOpen(false);
-          } else if (activeView === 'journal-landing') {
-            handleNewNote();
-            setActiveView('journal-detail');
+            if (activeView !== 'journal-detail') {
+              setActiveView('journal-detail');
+            }
             if (setIsMobileDrawerOpen) setIsMobileDrawerOpen(false);
           } else if (activeView === 'aroma-catalog') {
             setIsCreateAromaModalOpen?.(true);

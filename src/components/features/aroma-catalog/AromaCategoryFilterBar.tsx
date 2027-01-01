@@ -34,15 +34,15 @@ export function AromaCategoryFilterBar({
   const canEditSelected = selectedCount === 1;
 
   return (
-    <div className="pb-1 w-full">
-      <div className="flex items-start justify-between gap-2.5 w-full">
+    <div className="pb-1 w-full relative z-30">
+      <div className="flex items-start justify-between gap-2 w-full min-h-[36px]">
         {/* Category Quick-Filter Pills (Left) */}
-        <div className="flex-1 min-w-0 flex items-center gap-2 pb-1.5 flex-nowrap overflow-x-auto no-scrollbar snap-x snap-mandatory md:flex-wrap md:overflow-visible">
+        <div className="flex-1 min-w-0 flex items-center gap-2 pb-1.5 md:pb-0 flex-nowrap overflow-x-auto no-scrollbar snap-x snap-mandatory md:flex-wrap md:overflow-visible">
           <button
             type="button"
             onClick={() => onSelectCategory('all')}
             className={cn(
-              'min-h-[38px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-body font-semibold border transition-all cursor-pointer whitespace-nowrap flex items-center justify-center shrink-0 snap-start active:scale-95',
+              'h-9 min-h-[36px] px-3.5 rounded-full text-xs sm:text-sm font-body font-semibold border transition-all cursor-pointer whitespace-nowrap flex items-center justify-center shrink-0 snap-start active:scale-95',
               selectedCategoryId === 'all'
                 ? 'bg-[var(--wood-selection)] text-white border-[var(--wood-selection)] shadow-xs'
                 : 'bg-[var(--pub-bg-panel)] text-[var(--foreground)] border-[var(--parchment-border)] hover:bg-[var(--pub-bg-alt)] hover:border-[var(--wood-selection)]'
@@ -59,7 +59,7 @@ export function AromaCategoryFilterBar({
                 type="button"
                 onClick={() => onSelectCategory(isSelected ? 'all' : cat.id)}
                 className={cn(
-                  'min-h-[38px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-body font-semibold border transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shrink-0 snap-start active:scale-95',
+                  'h-9 min-h-[36px] px-3.5 rounded-full text-xs sm:text-sm font-body font-semibold border transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shrink-0 snap-start active:scale-95',
                   isSelected
                     ? 'bg-[var(--wood-selection)] text-white border-[var(--wood-selection)] shadow-xs'
                     : 'bg-[var(--pub-bg-panel)] text-[var(--foreground)] border-[var(--parchment-border)] hover:bg-[var(--pub-bg-alt)] hover:border-[var(--wood-selection)]'
@@ -74,7 +74,7 @@ export function AromaCategoryFilterBar({
 
         {/* Multi-Select / Page Actions (Right) */}
         {isSelectMode ? (
-          <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {selectedCount > 0 && (
               <span className="text-xs font-body text-[var(--brass-accent)] font-semibold tabular-nums shrink-0 bg-[var(--brass-accent)]/10 px-2.5 py-1 rounded-full border border-[var(--brass-accent)]/30">
                 {selectedCount} {language === 'DE' ? 'ausgewählt' : 'selected'}
@@ -133,7 +133,7 @@ export function AromaCategoryFilterBar({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <PageActionsDropdown
               title={language === 'DE' ? 'Aktionen' : 'Actions'}
               items={[
@@ -150,7 +150,7 @@ export function AromaCategoryFilterBar({
       </div>
 
       {/* Specular Clover Green Gradient Divider */}
-      <div className="divider-clover-glow mt-1.5 mb-3" />
+      <div className="divider-clover-glow mt-1.5 mb-2.5" />
     </div>
   );
 }

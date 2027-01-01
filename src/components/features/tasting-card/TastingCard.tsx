@@ -1,22 +1,29 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { Sparkles } from 'lucide-react';
 import { Spirit } from '@/types/spirit.types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SpiritPhotoCarousel } from '@/components/features/photos/SpiritPhotoCarousel';
-import { SpiritScanModal } from '@/components/features/scanner/SpiritScanModal';
 import { useTastingCardForm } from '@/hooks/useTastingCardForm';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToastActions } from '@/context/ToastContext';
 import { useAiAssistantConfig } from '@/hooks/useAiAssistantConfig';
+import { exportSingleSpiritFile } from '@/lib/backup/backup-io';
 import { cn } from '@/lib/utils';
+import { TastingCardToolbar } from './sections/TastingCardToolbar';
 import { TastingHeaderSection } from './sections/TastingHeaderSection';
 import { TastingMetadataSection } from './sections/TastingMetadataSection';
 import { TastingFlavorSection } from './sections/TastingFlavorSection';
 import { TastingFinishSection } from './sections/TastingFinishSection';
 import { TastingRatingSection } from './sections/TastingRatingSection';
+
+const SpiritScanModal = dynamic(
+  () => import('@/components/features/scanner/SpiritScanModal').then((m) => m.SpiritScanModal),
+  { ssr: false }
+);
 
 interface TastingCardProps {
   initialSpirit?: Spirit;
@@ -25,7 +32,12 @@ interface TastingCardProps {
   className?: string;
 }
 
-function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: TastingCardProps) {
+function TastingCardComponent({
+  initialSpirit,
+  onSave,
+  onDelete,
+  className,
+}: TastingCardProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToastActions();
   const {
@@ -36,7 +48,6 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
     displayName,
     subtitleLocation,
     update,
-    importSpirit,
     applyScanResult,
     confirmDelete,
   } = useTastingCardForm(initialSpirit, onSave, onDelete);
@@ -74,19 +85,23 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
   }, []);
 
   return (
-    <div className={cn('parchment rounded-xl overflow-hidden animate-fade-in shadow-md', className)}>
-      
-      {/* Section 1: Dynamic Banner Header with Gear Page Actions Dropdown & Subtle Auto-Save Status */}
-      <TastingHeaderSection
-        spirit={spirit}
-        saved={saved}
-        displayName={displayName}
-        subtitleLocation={subtitleLocation}
-        onDelete={onDelete ? () => setShowDeleteModal(true) : undefined}
-        onImportSpirit={importSpirit}
-        onScanSpirit={() => setIsHeaderScanModalOpen(true)}
+    <div className="flex flex-col w-full">
+      <TastingCardToolbar
+        onExport={() => exportSingleSpiritFile(spirit)}
+        onRequestDelete={onDelete ? () => setShowDeleteModal(true) : undefined}
+        language={language}
         t={t}
       />
+
+      <div className={cn('parchment rounded-xl overflow-hidden animate-fade-in shadow-md', className)}>
+        {/* Banner Header with Subtle Auto-Save Status */}
+        <TastingHeaderSection
+          spirit={spirit}
+          saved={saved}
+          displayName={displayName}
+          subtitleLocation={subtitleLocation}
+          t={t}
+        />
 
       <div className="p-4 sm:p-6 flex flex-col gap-6 sm:gap-8">
 
@@ -99,11 +114,11 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
                 type="button"
                 onClick={() => setIsHeaderScanModalOpen(true)}
                 className="px-3 py-1.5 rounded-lg bg-[var(--wood-selection)] text-white hover:bg-[var(--wood-dark)] border border-[var(--wood-selection)] shadow-xs text-xs font-display font-bold tracking-wide transition-all flex items-center gap-1.5 cursor-pointer h-[34px] active:scale-95"
-                title={language === 'DE' ? 'Cask & Spirit Assistent: Flasche analysieren' : 'Cask & Spirit Assistant: Analyze bottle'}
-                aria-label={language === 'DE' ? 'Flasche neu analysieren' : 'Re-analyze Bottle'}
+                title={t('aiAssistantTitle')}
+                aria-label={t('aiAssistantTitle')}
               >
                 <Sparkles size={14} className="text-white" />
-                <span>{language === 'DE' ? 'Flasche analysieren' : 'Analyze Bottle'}</span>
+                <span>{t('aiAssistantTitle')}</span>
               </button>
             )}
           </div>
@@ -176,19 +191,22 @@ function TastingCardComponent({ initialSpirit, onSave, onDelete, className }: Ta
         onCancel={() => setShowDeleteModal(false)}
       />
 
-      {/* Header-Triggered Spirit Scan Modal */}
-      <SpiritScanModal
-        isOpen={isHeaderScanModalOpen}
-        onClose={() => setIsHeaderScanModalOpen(false)}
-        onApply={(result, uploadedImage, mode) => {
-          hasModifiedInSessionRef.current = true;
-          applyScanResult(result, uploadedImage, mode);
-          showToast(
-            language === 'DE' ? 'Analyse übernommen' : 'Analysis applied',
-            'success'
-          );
-        }}
-      />
+      {/* Header-Triggered Spirit Scan Modal (chunk loaded lazily only when opened) */}
+      {isHeaderScanModalOpen && (
+        <SpiritScanModal
+          isOpen={isHeaderScanModalOpen}
+          onClose={() => setIsHeaderScanModalOpen(false)}
+          onApply={(result, uploadedImage, mode) => {
+            hasModifiedInSessionRef.current = true;
+            applyScanResult(result, uploadedImage, mode);
+            showToast(
+              language === 'DE' ? 'Analyse übernommen' : 'Analysis applied',
+              'success'
+            );
+          }}
+        />
+      )}
+      </div>
     </div>
   );
 }

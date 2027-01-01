@@ -64,7 +64,7 @@ describe('JournalLandingHeader Component', () => {
     expect(onExitSelectMode).toHaveBeenCalled();
   });
 
-  it('renders AI assistant button when API key is set and triggers onScanNote', () => {
+  it('renders AI analysis button when API key is set (including empty journals) and triggers onScanNote', () => {
     localStorage.setItem('aqua_gemini_api_key', 'mock_key');
     const onScanNote = vi.fn();
 
@@ -72,13 +72,14 @@ describe('JournalLandingHeader Component', () => {
       <LanguageProvider>
         <JournalLandingHeader
           journal={mockJournal}
+          totalCount={0}
           onScanNote={onScanNote}
         />
       </LanguageProvider>
     );
 
-    const scanBtn = screen.getByRole('button', { name: /Flasche scannen|Scan bottle/i });
-    expect(scanBtn).toBeDefined();
+    const scanBtn = screen.getByRole('button', { name: /KI-Analyse|AI Analysis/i });
+    expect(scanBtn).toBeInTheDocument();
     fireEvent.click(scanBtn);
     expect(onScanNote).toHaveBeenCalled();
   });

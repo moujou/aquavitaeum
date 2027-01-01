@@ -138,8 +138,8 @@ async function runSpiritAnalysisPipeline(
     throw new AiError(
       'auth',
       language === 'DE'
-        ? 'Kein KI-Schlüssel hinterlegt. Bitte trage deinen Google Gemini API-Key im Profil unter „Cask & Spirit Assistent“ ein.'
-        : 'No AI key configured. Please enter your Google Gemini API key in Profile under "Cask & Spirit Assistant".'
+        ? 'Kein KI-Schlüssel hinterlegt. Bitte trage deinen Google Gemini API-Key im Profil unter „KI-Analyse“ ein.'
+        : 'No AI key configured. Please enter your Google Gemini API key in Profile under "AI Analysis".'
     );
   }
 

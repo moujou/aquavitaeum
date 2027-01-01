@@ -106,18 +106,22 @@ export function GoogleDriveSyncSection() {
               ) : isEnabled && isConnected ? (
                 <span
                   title={
-                    syncStats
-                      ? language === 'DE'
-                        ? `${syncStats.pushedSpirits} hochgeladen, ${syncStats.pulledSpirits} geladen${syncStats.deletedRemotes ? `, ${syncStats.deletedRemotes} gelöscht` : ''}`
-                        : `${syncStats.pushedSpirits} uploaded, ${syncStats.pulledSpirits} downloaded${syncStats.deletedRemotes ? `, ${syncStats.deletedRemotes} deleted` : ''}`
-                      : language === 'DE'
-                        ? 'Automatische Synchronisation aktiv'
-                        : 'Automatic sync active'
+                    language === 'DE'
+                      ? `${
+                          syncStats
+                            ? `${syncStats.pushedSpirits} hochgeladen, ${syncStats.pulledSpirits} geladen${syncStats.deletedRemotes ? `, ${syncStats.deletedRemotes} gelöscht` : ''} · `
+                            : ''
+                        }Aus Datenschutzgründen bleibt deine Google-Sitzung nur ~60 Min. im Arbeitsspeicher aktiv. Danach einfach erneut verbinden.`
+                      : `${
+                          syncStats
+                            ? `${syncStats.pushedSpirits} uploaded, ${syncStats.pulledSpirits} downloaded${syncStats.deletedRemotes ? `, ${syncStats.deletedRemotes} deleted` : ''} · `
+                            : ''
+                        }For privacy, your Google session stays in memory only (~60 min). Simply reconnect afterwards.`
                   }
                   className="cursor-help text-[var(--forest-green)] font-medium inline-flex items-center gap-1"
                 >
                   <CheckCircle2 size={11} className="shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {formattedLastSync
                       ? language === 'DE'
                         ? `Synchronisiert (${formattedLastSync})`
@@ -126,6 +130,16 @@ export function GoogleDriveSyncSection() {
                         ? 'Automatisch synchronisiert'
                         : 'Automatically synced'}
                   </span>
+                </span>
+              ) : isEnabled ? (
+                <span>
+                  {formattedLastSync
+                    ? language === 'DE'
+                      ? `Zuletzt synchronisiert (${formattedLastSync}) · Zum Verbinden tippen`
+                      : `Last synced (${formattedLastSync}) · Tap to reconnect`
+                    : language === 'DE'
+                      ? 'Zum Synchronisieren verbinden'
+                      : 'Tap to reconnect sync'}
                 </span>
               ) : (
                 t('googleSyncOffline')
@@ -176,7 +190,7 @@ export function GoogleDriveSyncSection() {
       </div>
 
       {/* ── Main Settings Row 4: Offline JSON Backup ─────────────────────── */}
-      <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-black/[0.02] transition-colors border-t border-[var(--parchment-divider)]">
+      <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-black/[0.02] transition-colors">
         <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 pr-2">
           <div className="w-9 h-9 rounded-lg bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/30 flex items-center justify-center text-[var(--forest-green)] shrink-0">
             <HardDrive size={18} />

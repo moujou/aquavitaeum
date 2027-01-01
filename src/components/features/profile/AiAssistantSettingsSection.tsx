@@ -134,7 +134,7 @@ export function AiAssistantSettingsSection() {
   const hasActiveKey = Boolean(maskedKey && maskedKey.length > 0);
 
   return (
-    <div className="flex flex-col p-4 sm:p-5 border-t border-[var(--parchment-divider)] transition-colors">
+    <div className="flex flex-col p-4 sm:p-5 transition-colors">
       {/* ── Section Header ── */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3.5 min-w-0">
@@ -143,7 +143,7 @@ export function AiAssistantSettingsSection() {
           </div>
           <div className="min-w-0">
             <p className="font-display text-sm sm:text-base font-semibold text-[var(--foreground)]">
-              {language === 'DE' ? 'Cask & Spirit Assistent' : 'Cask & Spirit Assistant'}
+              {t('aiAssistantTitle')}
             </p>
             <p className="font-body text-xs text-[var(--sepia-muted)] mt-0.5">
               {language === 'DE'

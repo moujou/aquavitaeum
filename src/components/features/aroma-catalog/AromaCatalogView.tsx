@@ -46,6 +46,7 @@ export {
 
 export function AromaCatalogView({
   journals,
+  preloadedSpirits,
   searchQuery = '',
   isCreateOpen,
   onOpenCreate,
@@ -55,6 +56,7 @@ export function AromaCatalogView({
 }: AromaCatalogViewProps) {
   const { language, t } = useLanguage();
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
+  const [aromaPendingDelete, setAromaPendingDelete] = useState<UnifiedAromaRow | null>(null);
   const [categoryPendingDelete, setCategoryPendingDelete] = useState<FlavorCategory | null>(null);
   const [subcategoryPendingDelete, setSubcategoryPendingDelete] = useState<CustomFlavorSubcategory | null>(null);
   const [modalState, setModalState] = useState<CatalogModalEditState>(INITIAL_MODAL_EDIT_STATE);
@@ -62,7 +64,7 @@ export function AromaCatalogView({
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
   const [inspectedAroma, setInspectedAroma] = useState<InspectorTarget | null>(null);
 
-  const catalog = useAromaCatalog({ journals, searchQuery, selectedCategoryId });
+  const catalog = useAromaCatalog({ journals, preloadedSpirits, searchQuery, selectedCategoryId });
   const multiSelect = useMultiSelect(onSelectModeChange);
   const { isSelectMode, selectedIds, confirmBulkDelete, setConfirmBulkDelete } = multiSelect;
 
@@ -125,6 +127,12 @@ export function AromaCatalogView({
   );
 
   const confirmDeleteSelectedAromas = async () => {
+    if (aromaPendingDelete) {
+      const target = aromaPendingDelete;
+      setAromaPendingDelete(null);
+      await catalog.deleteAromas([target]);
+      return;
+    }
     setConfirmBulkDelete(false);
     multiSelect.exitSelectMode();
     await catalog.deleteAromas(selectedAromaRows);
@@ -154,6 +162,7 @@ export function AromaCatalogView({
 
   const q = searchQuery.trim().toLowerCase();
   const editFlavorLabel = t('editCustomFlavorTitle');
+  const deleteLabel = t('deleteAction');
   const isDE = language === 'DE';
 
   const renderRowList = (rows: UnifiedAromaRow[], catId: string) => (
@@ -167,6 +176,7 @@ export function AromaCatalogView({
           isSelected={selectedIds.has(row.id)}
           isDragging={draggedAroma?.id === row.id}
           editLabel={editFlavorLabel}
+          deleteLabel={deleteLabel}
           onToggleSelect={multiSelect.toggleSelection}
           onEnterSelectMode={multiSelect.enterSelectMode}
           onTouchStart={multiSelect.handleTouchStart}
@@ -174,6 +184,7 @@ export function AromaCatalogView({
           onCancelLongPress={multiSelect.cancelLongPress}
           onInspect={setInspectedAroma}
           onEdit={openEditRow}
+          onRequestDelete={setAromaPendingDelete}
           onDragStartAroma={setDraggedAroma}
           onDragEndAroma={handleDragEnd}
         />
@@ -235,14 +246,14 @@ export function AromaCatalogView({
           catalog.filteredCategories.map((cat) => {
             const catColor = cat.color ?? RADAR_DIMENSION_COLORS[cat.radarDimension] ?? DEFAULT_CATEGORY_COLOR;
             const folders = buildCategoryFolders(cat, q, language);
-            const catActionLabel = isSelectMode
-              ? isDE ? 'Kategorie löschen' : 'Delete Category'
-              : isDE ? 'Kategorie bearbeiten' : 'Edit Category';
+            const canDeleteCategory = catalog.effectiveTaxonomy.length > MIN_FLAVOR_CATEGORIES;
+            const catEditLabel = isDE ? 'Kategorie bearbeiten' : 'Edit Category';
+            const catDeleteLabel = isDE ? 'Kategorie löschen' : 'Delete Category';
 
             return (
               <section key={cat.id} className="rounded-2xl border border-[var(--parchment-border)] bg-[var(--parchment-bg)] shadow-xs">
                 <div
-                  className="px-4 sm:px-5 py-2.5 sm:py-3 border-b border-[var(--wood-dark)]/80 bg-[var(--wood-dark)] rounded-t-2xl flex items-center justify-between gap-3"
+                  className="group/cat px-4 sm:px-5 py-2.5 sm:py-3 border-b border-[var(--wood-dark)]/80 bg-[var(--wood-dark)] rounded-t-2xl flex items-center justify-between gap-3"
                   style={{ borderLeftWidth: '5px', borderLeftColor: catColor }}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -252,16 +263,31 @@ export function AromaCatalogView({
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isSelectMode ? (
-                      catalog.effectiveTaxonomy.length > MIN_FLAVOR_CATEGORIES && (
-                        <button type="button" onClick={() => setCategoryPendingDelete(cat)} title={catActionLabel} aria-label={catActionLabel} className="h-7 px-2 rounded-lg border border-red-300/40 bg-red-500/20 hover:bg-red-500/35 text-white cursor-pointer transition-all active:scale-95 flex items-center justify-center shrink-0">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )
-                    ) : (
-                      <button type="button" onClick={() => openEditCategory(cat)} title={catActionLabel} aria-label={catActionLabel} className="h-7 px-2 rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 text-[var(--fab-text)] shadow-2xs cursor-pointer transition-all active:scale-95 flex items-center justify-center shrink-0">
-                        <Edit3 className="w-3.5 h-3.5" />
+                  <div
+                    className={cn(
+                      'flex items-center gap-1.5 shrink-0 transition-opacity duration-200',
+                      !isSelectMode &&
+                        'opacity-0 group-hover/cat:opacity-100 focus-within:opacity-100 [@media(hover:none)]:hidden'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openEditCategory(cat)}
+                      title={catEditLabel}
+                      aria-label={catEditLabel}
+                      className="w-8 h-8 rounded-full bg-black/25 hover:bg-black/45 text-[var(--fab-text)] cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-light)]"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    {canDeleteCategory && (
+                      <button
+                        type="button"
+                        onClick={() => setCategoryPendingDelete(cat)}
+                        title={catDeleteLabel}
+                        aria-label={catDeleteLabel}
+                        className="w-8 h-8 rounded-full bg-black/25 hover:bg-[var(--danger-bg)] text-[var(--fab-text)] cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-light)]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -278,9 +304,8 @@ export function AromaCatalogView({
                 ) : (
                   <div className="flex flex-col gap-3 p-3 sm:p-4">
                     {folders.map((folder) => {
-                      const subActionLabel = isSelectMode
-                        ? isDE ? 'Unterkategorie entfernen' : 'Remove Subcategory'
-                        : isDE ? 'Unterkategorie bearbeiten' : 'Edit Subcategory';
+                      const subEditLabel = isDE ? 'Unterkategorie bearbeiten' : 'Edit Subcategory';
+                      const subDeleteLabel = isDE ? 'Unterkategorie entfernen' : 'Remove Subcategory';
                       return (
                         <div
                           key={folder.dropKey}
@@ -304,22 +329,37 @@ export function AromaCatalogView({
                               : 'border-[var(--parchment-border)]'
                           )}
                         >
-                          <div className="px-4 py-2 bg-[var(--pub-bg-alt)]/75 border-b border-[var(--parchment-border)] rounded-t-xl flex items-center justify-between gap-2">
+                          <div className="group/sub px-4 py-2 bg-[var(--pub-bg-alt)]/75 border-b border-[var(--parchment-border)] rounded-t-xl flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               {folder.emoji && <span className="text-base leading-none shrink-0">{folder.emoji}</span>}
                               <span className="font-display font-bold text-xs sm:text-sm text-[var(--foreground)] truncate">{folder.title}</span>
                             </div>
                             {folder.sub && (
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {isSelectMode ? (
-                                  <button type="button" onClick={() => setSubcategoryPendingDelete(folder.sub)} title={subActionLabel} aria-label={subActionLabel} className="h-7 px-2 rounded-lg border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 cursor-pointer transition-all active:scale-95 flex items-center justify-center">
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                ) : (
-                                  <button type="button" onClick={() => { if (folder.sub) openEditSubcategory(folder.sub); }} title={subActionLabel} aria-label={subActionLabel} className="h-7 px-2 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-panel)] hover:bg-[var(--pub-bg-alt)] hover:border-[var(--wood-selection)] text-[var(--sepia-text)] shadow-2xs cursor-pointer transition-all active:scale-95 flex items-center justify-center">
-                                    <Edit3 className="w-3.5 h-3.5 text-[var(--sepia-text)]" />
-                                  </button>
+                              <div
+                                className={cn(
+                                  'flex items-center gap-1 shrink-0 transition-opacity duration-200',
+                                  !isSelectMode &&
+                                    'opacity-0 group-hover/sub:opacity-100 focus-within:opacity-100 [@media(hover:none)]:hidden'
                                 )}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => { if (folder.sub) openEditSubcategory(folder.sub); }}
+                                  title={subEditLabel}
+                                  aria-label={subEditLabel}
+                                  className="w-7 h-7 rounded-full border border-[var(--parchment-border)] bg-[var(--pub-bg-panel)] hover:border-[var(--wood-selection)] hover:text-[var(--forest-green)] text-[var(--sepia-text)] cursor-pointer transition-all active:scale-90 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-accent)]"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSubcategoryPendingDelete(folder.sub)}
+                                  title={subDeleteLabel}
+                                  aria-label={subDeleteLabel}
+                                  className="w-7 h-7 rounded-full border border-[var(--parchment-border)] bg-[var(--pub-bg-panel)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)] hover:text-[var(--danger-text)] text-[var(--sepia-text)] cursor-pointer transition-all active:scale-90 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-accent)]"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
                               </div>
                             )}
                           </div>
@@ -342,11 +382,16 @@ export function AromaCatalogView({
       <AromaUsageModal target={inspectedAroma} onClose={() => setInspectedAroma(null)} onNavigateToSpirit={onNavigateToSpirit} />
 
       <AromaDeleteDialogs
-        confirmBulkDelete={confirmBulkDelete}
-        selectedAromaRows={selectedAromaRows}
-        affectedSpiritsCount={affectedSpiritsCount}
+        confirmBulkDelete={confirmBulkDelete || Boolean(aromaPendingDelete)}
+        selectedAromaRows={aromaPendingDelete ? [aromaPendingDelete] : selectedAromaRows}
+        affectedSpiritsCount={
+          aromaPendingDelete ? aromaPendingDelete.matches.length : affectedSpiritsCount
+        }
         onConfirmBulkDelete={confirmDeleteSelectedAromas}
-        onCancelBulkDelete={() => setConfirmBulkDelete(false)}
+        onCancelBulkDelete={() => {
+          setAromaPendingDelete(null);
+          setConfirmBulkDelete(false);
+        }}
         subcategoryPendingDelete={subcategoryPendingDelete}
         onConfirmDeleteSubcategory={confirmDeleteSubcategory}
         onCancelDeleteSubcategory={() => setSubcategoryPendingDelete(null)}

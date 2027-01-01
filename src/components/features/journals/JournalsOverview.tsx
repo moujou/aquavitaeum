@@ -171,7 +171,7 @@ export function JournalsOverview({
     <div className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2 sm:pt-4 pb-6 animate-fade-in">
       {/* Shelf Header & Action / Sort Bar */}
       <div className="pb-1 w-full relative z-30">
-        <div className="flex items-center justify-between gap-2 w-full min-h-[36px]">
+        <div className="flex items-start justify-between gap-2 w-full min-h-[36px]">
           {isSelectMode ? (
             <div className="flex items-center gap-1.5 min-w-0">
               {selectedIds.size > 0 && (
@@ -257,7 +257,7 @@ export function JournalsOverview({
           </div>
         )}
 
-        <div className="divider-clover-glow mt-1.5 mb-2" />
+        <div className="divider-clover-glow mt-1.5 mb-2.5" />
       </div>
 
       {/* Empty State vs Bookshelf View vs Open Manuscript Grid */}

@@ -91,7 +91,7 @@ describe('Journal Landing Layouts & Header', () => {
 
       expect(screen.getByText('Scotch Collection')).toBeInTheDocument();
 
-      const aiBtn = screen.getByTitle(/Cask & Spirit Assistent/);
+      const aiBtn = screen.getByTitle(/KI-Analyse/);
       expect(aiBtn).toBeDefined();
       fireEvent.click(aiBtn);
       expect(onScanNote).toHaveBeenCalled();

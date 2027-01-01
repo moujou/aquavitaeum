@@ -3,10 +3,13 @@
 import React from 'react';
 import { Spirit } from '@/types/spirit.types';
 import { SpiritCard } from '@/components/features/collection/SpiritCard';
+import { NoteHoverActions } from '@/components/features/collection/NoteHoverActions';
+import { formatSpiritDisplayName } from '@/lib/spirit-utils';
 
 interface NoteGridViewProps {
   spirits: Spirit[];
   onSelect: (id: string) => void;
+  onRequestDelete?: (id: string) => void;
   isSelectMode: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
@@ -18,6 +21,7 @@ interface NoteGridViewProps {
 export function NoteGridView({
   spirits,
   onSelect,
+  onRequestDelete,
   isSelectMode,
   selectedIds,
   onToggleSelect,
@@ -34,11 +38,19 @@ export function NoteGridView({
             isSelected={false}
             isSelectMode={isSelectMode}
             isSelectChecked={selectedIds.has(spirit.id)}
-            onClick={() => isSelectMode ? onToggleSelect(spirit.id) : onSelect(spirit.id)}
+            onClick={() => (isSelectMode ? onToggleSelect(spirit.id) : onSelect(spirit.id))}
             onTouchStart={(e) => onTouchStart(e, spirit.id)}
             onTouchEnd={onTouchEnd}
             onTouchCancel={cancelLongPress}
             onTouchMove={cancelLongPress}
+            actions={
+              !isSelectMode && onRequestDelete ? (
+                <NoteHoverActions
+                  itemLabel={formatSpiritDisplayName(spirit)}
+                  onDelete={() => onRequestDelete(spirit.id)}
+                />
+              ) : undefined
+            }
           />
         </div>
       ))}

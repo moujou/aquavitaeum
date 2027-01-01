@@ -202,7 +202,7 @@ export function WelcomePage({ hasJournals, onComplete, onEnter }: WelcomePagePro
           </div>
 
           {/* Brand Title */}
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[var(--foreground)] tracking-wide mb-3">
+          <h1 className="font-editorial text-4xl sm:text-5xl font-extrabold text-[var(--foreground)] tracking-wide mb-3">
             {t('welcomeTitle')}
           </h1>
 

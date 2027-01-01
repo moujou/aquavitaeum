@@ -124,13 +124,13 @@ Aqua Vitaeum pairs an authentic editorial serif with a clean, high-legibility ge
 
 ```mermaid
 graph LR
-    A["<b>Playfair Display</b><br/>(Editorial Serif)<br/><i>Distillery Names, Headings, Numbers, Ratings</i>"] --- B["<b>Inter</b><br/>(Modern Geometric Sans)<br/><i>Form Inputs, Radar Labels, Metadata, Sliders</i>"]
+    A["<b>Inter</b><br/>(Modern Geometric Sans — Primary UI)<br/><i>Tables, Aroma Headers, Modals, Inputs, Controls, Body</i>"] --- B["<b>Playfair Display</b><br/>(Editorial Serif Accent — <code>.font-editorial</code>)<br/><i>Brand Logo, Sommelier Seal, Tasting Note & Journal Titles/Descriptions</i>"]
 ```
 
 | Type Role | Font Family | Tailwind Class | Usage Guidelines |
 | :--- | :--- | :--- | :--- |
-| **Display Headings** | `Playfair Display` | `font-display font-bold text-[var(--foreground)]` | Main titles, journal names, bottle titles, score badges. |
-| **Display Italic** | `Playfair Display` | `font-display italic` | Distillery subtitles, historical region notes, Latin quotes. |
+| **Editorial Accents** | `Playfair Display` (self-hosted variable) | `font-editorial font-bold` / `font-editorial italic` | Brand title („Aqua Vitaeum“), Sommelier score medallion, tasting note titles, journal names & descriptions. |
+| **UI Headings** | `Inter` (self-hosted variable) | `font-display font-bold text-[var(--foreground)]` | Section headings, aroma catalog table headers, modal headers, buttons & navigation. |
 | **Body & UI** | `Inter` | `font-body` | All form inputs, metadata details, paragraph text, tags. |
 | **Micro Labels** | `Inter` | `font-body uppercase tracking-wider text-[11px]` | Form field uppercase headers (`FieldLabel`), rating sliders. |
 
@@ -234,16 +234,9 @@ Used for all text inputs, textareas, and select elements on the parchment ledger
 - **Crystal Wall Inset**: Scale factor `0.905` creating an authentic ~8px optical light gap between amber liquid and ivory glass contours.
 - **Pure Vector Compliance**: 100% comment-free XML markup with explicit `width="512" height="512"` and standard XML prolog.
 
-### 5.11 Tactile Sommelier Journal Ledger Card (`JournalsOverview`)
-- **Top Header Banner**: Deep Pub Wood (`bg-[var(--wood-dark)]`) with Playfair Display title in ivory (`text-[var(--parchment-bg)]`) and optional journal subtitle description.
-- **100% Full-Bleed Cover Canvas**: Left page displays cover artwork seamlessly edge-to-edge (`object-cover`, no border/padding) with fallback tasting book seal for empty states.
-- **Right Manuscript Ledger**:
-  - *Recent Tastings Log*: Up to 3 most recently tasted drams with warm brass `Clock` (`🕒`) icon and always-visible right-aligned tabular date (`shrink-0 tabular-nums`).
-  - *Top-3 Bestenliste*: Gold 🥇, Silver 🥈, and Bronze 🥉 score medallions (`rating100`).
-- **Grounded 3-Column Footer**:
-  - `📄 Notizen`: Total bottle count.
-  - `⭐ Ø Score`: Average rating across all drams in the journal.
-  - `🧭 Regionen`: Count of unique terroir regions represented in the journal.
+### 5.11 Tactile Open-Book & Hardcover Journal Cards (`JournalsOverview`)
+- **Open-Book Spread (`JournalManuscriptCard`)**: Left cover page in the user's chosen spine palette (`getSpinePalette` / `--spine-*`) with full-bleed cover artwork or circular `<BookOpen />` emblem, centered book spine/fold with subtle brass ornament and soft gutter shadows, and right parchment manuscript page (`font-editorial` title + italic description, desktop hover circular `[✏️]`/`[🗑️]` actions hidden on touch, recent tastings & top-3 drams ledger, and grounded footer with note count, region count, and brass average-score pill).
+- **Hardcover Bookshelf (`JournalBookshelfView`)**: Matching vertical hardcover book with left spine ornament, peeking neutral page block on the right, flush editorial title segment, and grounded footer.
 
 ### 5.12 Bottle Showcase Standards (`SpiritCard`, `NoteGridView` & `NoteListItem`)
 - **Responsive Card Grid (`NoteGridView`)**: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` providing an expansive, legible 3-column desktop and single/dual column mobile/tablet browsing experience.

@@ -12,6 +12,7 @@ import { translateCharacteristic, translateColour } from '@/lib/i18n/translation
 import { formatSpiritCardSpecs, scoreToStars } from '@/lib/spirit-utils';
 import { SommelierScoreMedallion } from '@/components/ui/SommelierScoreMedallion';
 import { RatingStars } from '@/components/ui/RatingStars';
+import { LiquidWaveDivider } from '@/components/ui/LiquidWaveDivider';
 
 interface SpiritCardProps {
   spirit: Spirit;
@@ -21,6 +22,8 @@ interface SpiritCardProps {
   isSelectMode?: boolean;
   /** True when this card is checked (selected for bulk delete) */
   isSelectChecked?: boolean;
+  /** Optional desktop hover quick-actions rendered in the header banner */
+  actions?: React.ReactNode;
   /** Touch handlers — must be placed on the same element as onClick for correct preventDefault behaviour */
   onTouchStart?: (e: React.TouchEvent) => void;
   onTouchEnd?: (e: React.TouchEvent) => void;
@@ -28,7 +31,7 @@ interface SpiritCardProps {
   onTouchMove?: () => void;
 }
 
-export function SpiritCard({
+function SpiritCardComponent({
   spirit,
   isSelected,
   onClick,
@@ -38,6 +41,7 @@ export function SpiritCard({
   onTouchEnd,
   onTouchCancel,
   onTouchMove,
+  actions,
 }: SpiritCardProps) {
   const { language, t } = useLanguage();
   const colourHex = SPIRIT_COLOUR_HEX[spirit.colour as SpiritColour] ?? '#FFD700';
@@ -69,10 +73,18 @@ export function SpiritCard({
   }, [spirit.finishNotes]);
 
   return (
-    <button
+    <div
       id={`spirit-card-${spirit.id}`}
-      type="button"
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       aria-pressed={isSelectMode ? isSelectChecked : isSelected}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
@@ -80,7 +92,7 @@ export function SpiritCard({
       onTouchMove={onTouchMove}
       style={{ WebkitTouchCallout: 'none' } as React.CSSProperties}
       className={cn(
-        'w-full h-auto flex flex-col justify-between text-left rounded-xl sm:rounded-2xl border transition-all duration-300 ease-out group overflow-hidden cursor-pointer relative shrink-0 select-none',
+        'w-full h-auto flex flex-col justify-between text-left rounded-xl sm:rounded-2xl border transition-all duration-300 ease-out group overflow-hidden cursor-pointer relative shrink-0 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brass-accent)]',
         'bg-[var(--parchment-bg)] border border-[var(--parchment-border)] shadow-[0_6px_20px_-3px_rgba(35,20,8,0.12),0_2px_6px_rgba(35,20,8,0.06)]',
         isSelectMode
           ? isSelectChecked
@@ -92,10 +104,11 @@ export function SpiritCard({
       )}
     >
       {/* 1. Signature Clover Green Top Header Banner */}
-      <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-3.5 py-2 sm:py-2.5 border-b border-[var(--wood-dark)]/80 flex flex-col justify-center min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
-        <h3 className="font-display text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
+      <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-3.5 py-2 sm:py-2.5 border-b border-[var(--wood-dark)]/80 flex items-center justify-between min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
+        <h3 className="flex-1 min-w-0 font-editorial text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
           {spirit.name || spirit.distillery || spirit.bottler || 'Untitled Spirit Note'}
         </h3>
+        {actions}
       </div>
 
       {/* 2. Generous Bottle Showcase Frame (Edge-to-edge crisp canvas, aspect-square on mobile for portrait bottles without excessive card height, aspect-[3/4] on tablet/desktop) */}
@@ -104,6 +117,8 @@ export function SpiritCard({
           <img
             src={spirit.thumbnailImage}
             alt={spirit.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover object-center p-0 m-0 transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none"
             draggable={false}
           />
@@ -137,35 +152,11 @@ export function SpiritCard({
         )}
       </div>
 
-      {/* 3. Signature Liquid Wave Ribbon (Transparent background so only the moving liquid wave is visible) */}
-      <div
-        className="w-full h-[11px] sm:h-[13px] shrink-0 relative overflow-hidden pointer-events-none bg-transparent border-b border-[var(--parchment-border)] animate-fluid-flow"
+      {/* 3. Signature Liquid Wave Ribbon */}
+      <LiquidWaveDivider
+        color={colourHex}
         title={`${t('colour')}: ${translateColour(spirit.colour, language)}`}
-      >
-        {/* Back Undulating Wave Layer */}
-        <svg
-          viewBox="0 0 200 12"
-          preserveAspectRatio="none"
-          className="absolute inset-y-0 left-0 w-[200%] h-full animate-liquid-wave-x-rev opacity-55"
-        >
-          <path
-            d="M 0 4.5 Q 25 1, 50 4.5 T 100 4.5 T 150 4.5 T 200 4.5 V 12 H 0 Z"
-            fill={colourHex}
-          />
-        </svg>
-
-        {/* Front Undulating Wave Layer */}
-        <svg
-          viewBox="0 0 200 12"
-          preserveAspectRatio="none"
-          className="absolute inset-y-0 left-0 w-[200%] h-full animate-liquid-wave-x"
-        >
-          <path
-            d="M 0 5.5 Q 25 2, 50 5.5 T 100 5.5 T 150 5.5 T 200 5.5 V 12 H 0 Z"
-            fill={colourHex}
-          />
-        </svg>
-      </div>
+      />
 
       {/* 4. Editorial Card Body: Specs & Aromas (Full Width) */}
       <div className="w-full p-2.5 sm:p-3.5 flex flex-col gap-1.5 flex-1 min-w-0">
@@ -271,6 +262,8 @@ export function SpiritCard({
           </div>
         )}
       </div>
-    </button>
+    </div>
   );
 }
+
+export const SpiritCard = React.memo(SpiritCardComponent);

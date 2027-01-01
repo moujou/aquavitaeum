@@ -149,4 +149,42 @@ describe('useSpiritCollection Hook (real Dexie + useLiveQuery via fake-indexeddb
     });
     expect(result.current.filteredSpirits.some((s) => s.id === 'laphroaig-10')).toBe(true);
   });
+
+  it('keeps isLoading true synchronously when switching from null to a journal so empty state never flickers', async () => {
+    const { result, rerender } = renderHook(
+      ({ journalId }: { journalId: string | null }) => useSpiritCollection(journalId),
+      { initialProps: { journalId: null as string | null } }
+    );
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.spirits).toHaveLength(0);
+    });
+
+    // Transitioning from overview (null) into a journal must NEVER expose (isLoading: false, spirits: [])
+    rerender({ journalId: 'default-compendium' });
+    expect(result.current.isLoading).toBe(true);
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.spirits).toHaveLength(MOCK_SPIRITS.length);
+    });
+  });
+
+  it('renders preloaded spirits synchronously on frame 0 without redundant IndexedDB queries', async () => {
+    const whereSpy = vi.spyOn(db.spirits, 'where');
+    const preloaded = [...MOCK_SPIRITS].sort((a, b) => b.dateTasted.localeCompare(a.dateTasted));
+
+    const { result, rerender } = renderHook(
+      ({ journalId, cached }: { journalId: string | null; cached?: typeof preloaded }) =>
+        useSpiritCollection(journalId, cached),
+      { initialProps: { journalId: null as string | null, cached: undefined as typeof preloaded | undefined } }
+    );
+
+    rerender({ journalId: 'default-compendium', cached: preloaded });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.spirits).toHaveLength(MOCK_SPIRITS.length);
+    expect(whereSpy).not.toHaveBeenCalled();
+  });
 });

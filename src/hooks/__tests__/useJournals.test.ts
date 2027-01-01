@@ -253,4 +253,20 @@ describe('useJournals Hook (real Dexie + useLiveQuery via fake-indexeddb)', () =
     expect(older?.lastActivityAt).toBe('2026-03-10T15:30:00.000Z');
     expect(newer?.lastActivityAt).toBe('2026-02-05T00:00:00.000Z');
   });
+
+  it('exposes a reactive spiritsByJournal map initialized for populated and empty journals', async () => {
+    const { result } = renderHook(() => useJournals());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.spiritsByJournal).toBeDefined();
+    });
+
+    const populated = result.current.spiritsByJournal?.get('default-compendium');
+    const empty = result.current.spiritsByJournal?.get('journal-1');
+    expect(populated).toHaveLength(2);
+    expect(populated?.[0].id).toBe('spirit-2');
+    expect(populated?.[1].id).toBe('spirit-1');
+    expect(empty).toEqual([]);
+  });
 });

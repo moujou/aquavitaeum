@@ -1,13 +1,27 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { Spirit } from '@/types/spirit.types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { FlavorRadarChart, DynamicProfileSliders } from '@/components/features/radar-chart/FlavorRadarChart';
+import { DynamicProfileSliders } from '@/components/features/radar-chart/DynamicProfileSliders';
 import { FlavorTagSelector } from '@/components/features/flavor-tags/FlavorTagSelector';
 import { TranslationKey } from '@/lib/i18n/translations';
 import { SpiritAnalysisResult } from '@/services/ai-assistant-service';
-import { SpiritApplyMode } from '@/components/features/scanner/SpiritScanModal';
+import type { SpiritApplyMode } from '@/types/scan.types';
+
+const FlavorRadarChart = dynamic(
+  () => import('@/components/features/radar-chart/FlavorRadarChart').then((m) => m.FlavorRadarChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="w-full h-[460px] sm:h-[580px] rounded-xl bg-[var(--parchment-bg)] border border-[var(--parchment-border)] animate-pulse"
+      />
+    ),
+  }
+);
 
 interface TastingFlavorSectionProps {
   spirit: Spirit;

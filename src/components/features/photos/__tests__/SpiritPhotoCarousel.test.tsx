@@ -15,7 +15,7 @@ describe('SpiritPhotoCarousel Component', () => {
     expect(
       screen.getByText(/Add photos of your bottle or label|Füge Fotos deiner Flasche/i),
     ).toBeDefined();
-    expect(screen.queryByRole('button', { name: /AI Bottle Analysis|KI-Flaschenanalyse/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /AI Analysis|KI-Analyse/i })).toBeNull();
     expect(screen.getByRole('button', { name: /Camera|Kamera/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Upload|Hochladen/i })).toBeInTheDocument();
   });

@@ -88,8 +88,8 @@ export function JournalLandingHeader({
   };
 
   return (
-    <div className="pb-1 w-full">
-      <div className="flex items-center justify-between gap-2 w-full min-h-[36px]">
+    <div className="pb-1 w-full relative z-30">
+      <div className="flex items-start justify-between gap-2 w-full min-h-[36px]">
         {/* Left Slot: Sort & Filter twin dropdowns (or Selection badge in select mode) */}
         <div className="flex items-center gap-2 min-w-0">
           {isSelectMode ? (
@@ -115,7 +115,7 @@ export function JournalLandingHeader({
         </div>
 
         {/* Right Slot: Actions (AI assistant button, PageActionsDropdown, or Done button) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {isSelectMode ? (
             <>
               {/* Direct Delete / Trash Button (Square w-9 h-9 Icon-Only Standard) */}
@@ -169,14 +169,14 @@ export function JournalLandingHeader({
             </>
           ) : (
             <>
-              {/* Cask & Spirit AI Assistant Scan Button */}
+              {/* AI Analysis Toolbar Button */}
               {hasAiKey && onScanNote && (
                 <button
                   type="button"
                   onClick={onScanNote}
                   className="w-9 h-9 rounded-lg bg-[var(--fab-bg)] hover:bg-[var(--fab-bg-hover)] text-[var(--fab-text)] border border-[var(--fab-border)] flex items-center justify-center transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 min-h-[36px]"
-                  title={activeLang === 'DE' ? 'Cask & Spirit Assistent: Flasche scannen' : 'Cask & Spirit Assistant: Scan bottle'}
-                  aria-label={activeLang === 'DE' ? 'Flasche scannen' : 'Scan bottle'}
+                  title={activeLang === 'DE' ? 'KI-Analyse' : 'AI Analysis'}
+                  aria-label={activeLang === 'DE' ? 'KI-Analyse' : 'AI Analysis'}
                 >
                   <Sparkles size={16} className="text-[var(--fab-text)]" />
                 </button>
@@ -238,11 +238,11 @@ export function JournalLandingHeader({
       {/* Subtle Journal Context: Name & Description */}
       {!isSelectMode && journal && (
         <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 mb-2 min-w-0">
-          <h2 className="font-display font-bold text-sm sm:text-base text-[var(--foreground)] tracking-wide truncate shrink-0">
+          <h2 className="font-editorial font-bold text-sm sm:text-base text-[var(--foreground)] tracking-wide truncate shrink-0">
             {journal.name}
           </h2>
           {journal.description && (
-            <p className="font-body text-[11px] sm:text-xs text-[var(--sepia-muted)] italic truncate max-w-xl">
+            <p className="font-editorial text-[11px] sm:text-xs text-[var(--sepia-muted)] italic truncate max-w-xl">
               {journal.description}
             </p>
           )}

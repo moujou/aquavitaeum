@@ -156,8 +156,8 @@ sequenceDiagram
   participant Engine as DriveSyncEngine
   participant Drive as Google Drive API (drive.file)
 
-  App->>GIS: Request OAuth token (in-memory ref only)
-  GIS-->>App: Ephemeral access_token (silent refresh on expiry)
+  App->>GIS: Request OAuth token on user action (in-memory ref only)
+  GIS-->>App: Ephemeral access_token (~60 min, no unsolicited popups)
   App->>Engine: syncWithGoogleDrive()
   Engine->>Drive: Paginated list (pageSize=1000, nextPageToken)
   Engine->>Drive: Merge duplicate folders BEFORE deleting extras
@@ -169,7 +169,7 @@ sequenceDiagram
 ```
 
 Key resilience invariants:
-1. **In-Memory OAuth Token**: Access tokens live exclusively in a React `useRef` inside `GoogleDriveSyncContext.tsx` (legacy `localStorage` tokens are purged on mount); silent GIS refresh renews expired sessions automatically. Foreground polling runs at a calm 60s interval.
+1. **In-Memory OAuth Token (User-Initiated Only)**: Access tokens live exclusively in a React `useRef` inside `GoogleDriveSyncContext.tsx` (legacy `localStorage` tokens are purged on mount). OAuth popups are triggered only on explicit user action (never unsolicited on boot/refresh or background expiry). Foreground polling runs at a calm 60s interval while a session is active.
 2. **Full Pagination (`nextPageToken`)**: `DriveClient.listFiles` follows `nextPageToken` with `pageSize=1000` so collections >100 items never suffer silent truncation.
 3. **Zero-Data-Loss Duplicate Folder Consolidation**: If concurrent clients create duplicate journal folders, `DriveSyncEngine` moves/merges children into the canonical folder **before** trashing duplicates.
 4. **Record-Level LWW (`appProperties.recordUpdatedAt`)**: Prevents Drive server clock skew from triggering endless re-downloads on idle sync cycles.

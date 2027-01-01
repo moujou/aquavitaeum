@@ -17,8 +17,10 @@ export {
   DRIVE_LIST_PAGE_SIZE,
   DriveApiError,
   DriveClient,
+  fetchDriveUserProfile,
   type DriveErrorKind,
   type DriveClientInterface,
+  type DriveUserProfile,
   type GoogleDriveFile,
 } from '@/lib/google/drive-client';
 export { formatSyncOrImportError } from '@/lib/google/sync-error-formatter';

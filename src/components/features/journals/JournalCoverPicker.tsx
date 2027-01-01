@@ -4,6 +4,7 @@
 import React, { useRef, useCallback, useState } from 'react';
 import { X, Camera, AlertCircle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { cn } from '@/lib/utils';
 
 // ─── Image compression (same pipeline as usePhotoUpload) ─────────────────────
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -99,9 +100,16 @@ export function JournalCoverPicker({
         {t('coverPhotoOptional')}
       </label>
 
-      {/* Preview Area (Standard unified canvas preview) */}
-      <div className="relative w-full h-36 sm:h-40 rounded-xl overflow-hidden border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)]/60 shrink-0 flex items-center justify-center p-2.5 shadow-xs">
-        <div className="w-full h-full rounded-lg overflow-hidden border border-[var(--parchment-border)]/60 relative flex items-center justify-center bg-[var(--parchment-bg)]">
+      {/* Preview Area: single framed canvas (dashed when empty, solid when a cover is set) */}
+      <div
+        className={cn(
+          'relative w-full h-36 sm:h-40 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-[var(--pub-bg-alt)]/60',
+          currentCoverImage
+            ? 'border border-[var(--parchment-border)] shadow-xs'
+            : 'border border-dashed border-[var(--parchment-border)]',
+        )}
+      >
+        <div className="w-full h-full relative flex items-center justify-center">
           {currentCoverImage ? (
             <>
               <img
@@ -122,12 +130,16 @@ export function JournalCoverPicker({
               </button>
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-1.5 text-[var(--sepia-muted)]/60 select-none p-4">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--sepia-muted)] select-none p-4 cursor-pointer hover:bg-[var(--forest-green)]/5 transition-colors"
+            >
               <div className="w-10 h-10 rounded-full bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/30 flex items-center justify-center text-[var(--forest-green)]">
                 <Camera size={18} strokeWidth={1.75} />
               </div>
               <span className="text-[11px] font-body text-center">{t('noCoverSelected')}</span>
-            </div>
+            </button>
           )}
         </div>
       </div>
