@@ -58,7 +58,6 @@ Aqua Vitaeum is configured for **Static HTML Export Mode** (`output: "export"` i
 - **Automated CI/CD Workflows**:
   - `.github/workflows/ci.yml`: `Build & Code Quality` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and static build validation on every Pull Request.
   - `.github/workflows/deploy.yml`: `Production Deployment` — Runs ESLint, `tsc --noEmit`, Vitest test suite, and deploys the static build artifact to GitHub Pages on every push to `main`.
-  - `.github/dependabot.yml`: Automated weekly dependency & GitHub Actions security updates.
 
 ---
 

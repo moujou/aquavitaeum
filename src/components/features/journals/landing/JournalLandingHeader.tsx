@@ -88,8 +88,8 @@ export function JournalLandingHeader({
   };
 
   return (
-    <div className="pb-1 w-full">
-      <div className="flex items-center justify-between gap-2 w-full min-h-[36px]">
+    <div className="pb-1 w-full relative z-30">
+      <div className="flex items-start justify-between gap-2 w-full min-h-[36px]">
         {/* Left Slot: Sort & Filter twin dropdowns (or Selection badge in select mode) */}
         <div className="flex items-center gap-2 min-w-0">
           {isSelectMode ? (
@@ -115,7 +115,7 @@ export function JournalLandingHeader({
         </div>
 
         {/* Right Slot: Actions (AI assistant button, PageActionsDropdown, or Done button) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {isSelectMode ? (
             <>
               {/* Direct Delete / Trash Button (Square w-9 h-9 Icon-Only Standard) */}

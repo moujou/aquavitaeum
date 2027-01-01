@@ -23,7 +23,7 @@ import MobileBottomNav from '@/components/features/navigation/MobileBottomNav';
 import { DesktopFabLayer } from '@/components/features/navigation/DesktopFabLayer';
 
 const VIEW_SCROLL_CLASS =
-  'flex-1 overflow-y-auto bg-[var(--pub-bg)] max-lg:pt-[calc(4.5rem+env(safe-area-inset-top,0px))] lg:pt-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0';
+  'flex-1 overflow-y-auto view-scroll-stable bg-[var(--pub-bg)] max-lg:pt-[calc(4.5rem+env(safe-area-inset-top,0px))] lg:pt-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0';
 
 export default function Home() {
   const { t } = useLanguage();
@@ -151,8 +151,10 @@ export default function Home() {
       setIsCreateJournalModalOpen(true);
     } else if (nav.activeView === 'journal-landing') {
       handleCreateAndOpenNote();
+    } else if (nav.activeView === 'journal-detail') {
+      void handleNewNote();
     }
-  }, [nav.activeView, handleCreateAndOpenNote]);
+  }, [nav.activeView, handleCreateAndOpenNote, handleNewNote]);
 
   if (nav.activeView === 'loading') {
     return <AppLoader />;
@@ -279,17 +281,13 @@ export default function Home() {
               {isLoadingSpirits || spirits.length === 0 ? (
                 <AppLoader />
               ) : (
-                <div className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-8">
+                <div className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2 sm:pt-4 pb-8">
                   <ErrorBoundary>
                     <TastingCard
                       key={activeSpirit.id}
                       initialSpirit={activeSpirit}
                       onSave={handleSave}
                       onDelete={handleDeleteFromDetail}
-                      onNewNote={() => {
-                        void handleNewNote();
-                      }}
-                      isFabVisible={isBottomBarVisible}
                     />
                   </ErrorBoundary>
                 </div>

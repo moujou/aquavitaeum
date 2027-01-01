@@ -55,8 +55,7 @@ export default function MobileBottomNav({
   const aromaTabTitle = t('aromaCatalogTitle');
 
   const isBarShown = isBottomBarVisible || isMobileDrawerOpen || activeView === 'profile';
-  // Inside a tasting note, the TastingCard renders its own action speed-dial FAB instead
-  const isFabVisible = isBottomBarVisible && activeView !== 'profile' && activeView !== 'journal-detail';
+  const isFabVisible = isBottomBarVisible && activeView !== 'profile';
 
   return (
     <>
@@ -64,9 +63,11 @@ export default function MobileBottomNav({
       <button
         type="button"
         onClick={() => {
-          if (activeView === 'journal-landing') {
+          if (activeView === 'journal-landing' || activeView === 'journal-detail') {
             handleNewNote();
-            setActiveView('journal-detail');
+            if (activeView !== 'journal-detail') {
+              setActiveView('journal-detail');
+            }
             if (setIsMobileDrawerOpen) setIsMobileDrawerOpen(false);
           } else if (activeView === 'aroma-catalog') {
             setIsCreateAromaModalOpen?.(true);

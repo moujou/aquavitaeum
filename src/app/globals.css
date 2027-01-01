@@ -288,6 +288,11 @@ body {
   scrollbar-color: rgba(197, 155, 39, 0.3) transparent;
 }
 
+/* Keep scroll-container width & centered max-w-6xl identical whether a scrollbar is visible or not */
+.view-scroll-stable {
+  scrollbar-gutter: stable both-edges;
+}
+
 /* ─── Typography helpers ──────────────────────────────────────────────────────── */
 .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .font-body    { font-family: 'Inter', system-ui, sans-serif; }

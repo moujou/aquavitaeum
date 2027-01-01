@@ -190,44 +190,25 @@ describe('Modular OO Tasting Card Sections', () => {
       expect(cardElement?.className).not.toContain('animate-fade-in-up');
     });
 
-    it('opens the note speed-dial menu and handles delete via confirm modal', async () => {
+    it('opens the toolbar actions dropdown above the card and handles delete via confirm modal', () => {
       const deleteFn = vi.fn();
-      const newNoteFn = vi.fn();
       render(
         <LanguageProvider>
           <TastingCard
             initialSpirit={sampleSpirit}
             onDelete={deleteFn}
-            onNewNote={newNoteFn}
           />
         </LanguageProvider>
       );
 
-      // No action chrome inside the note itself: actions live in the speed-dial FAB
-      const [trigger] = screen.getAllByRole('button', { name: /Note Actions|Notiz-Aktionen/i });
-      expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      fireEvent.click(trigger);
-      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      // Actions sit inside the consistent top [...] dropdown above the parchment card
+      const actionsTrigger = screen.getByRole('button', { name: /^(Actions|Aktionen)$/i });
+      fireEvent.click(actionsTrigger);
 
-      expect(screen.getByRole('menuitem', { name: /^(New Note|Neue Notiz)$/i })).toBeInTheDocument();
-      expect(screen.getByRole('menuitem', { name: /^(Export|Exportieren)$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^(Export|Exportieren)$/i })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('menuitem', { name: /^(Delete|Löschen)$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Delete|Löschen)$/i }));
       expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-      expect(screen.queryByRole('menu')).toBeNull();
-    });
-
-    it('creates a new note from the speed-dial menu', () => {
-      const newNoteFn = vi.fn();
-      render(
-        <LanguageProvider>
-          <TastingCard initialSpirit={sampleSpirit} onNewNote={newNoteFn} />
-        </LanguageProvider>
-      );
-
-      fireEvent.click(screen.getAllByRole('button', { name: /Note Actions|Notiz-Aktionen/i })[0]);
-      fireEvent.click(screen.getByRole('menuitem', { name: /^(New Note|Neue Notiz)$/i }));
-      expect(newNoteFn).toHaveBeenCalledTimes(1);
     });
 
     it('shows subtle corner auto-save indicator on edit and triggers a single "Note saved" toast on unmount', () => {

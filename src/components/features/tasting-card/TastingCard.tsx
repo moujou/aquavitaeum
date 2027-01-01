@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { Sparkles, Plus, Download, Trash2 } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Spirit } from '@/types/spirit.types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -14,7 +13,7 @@ import { useToastActions } from '@/context/ToastContext';
 import { useAiAssistantConfig } from '@/hooks/useAiAssistantConfig';
 import { exportSingleSpiritFile } from '@/lib/backup/backup-io';
 import { cn } from '@/lib/utils';
-import { SpeedDialFab, type SpeedDialItem } from '@/components/ui/SpeedDialFab';
+import { TastingCardToolbar } from './sections/TastingCardToolbar';
 import { TastingHeaderSection } from './sections/TastingHeaderSection';
 import { TastingMetadataSection } from './sections/TastingMetadataSection';
 import { TastingFlavorSection } from './sections/TastingFlavorSection';
@@ -25,10 +24,6 @@ interface TastingCardProps {
   initialSpirit?: Spirit;
   onSave?: (spirit: Spirit) => void;
   onDelete?: (id: string) => void;
-  /** Creates a new tasting note (offered in the note's speed-dial action menu). */
-  onNewNote?: () => void;
-  /** Mobile only: mirrors the scroll-hiding bottom bar visibility for the action FAB. */
-  isFabVisible?: boolean;
   className?: string;
 }
 
@@ -36,8 +31,6 @@ function TastingCardComponent({
   initialSpirit,
   onSave,
   onDelete,
-  onNewNote,
-  isFabVisible = true,
   className,
 }: TastingCardProps) {
   const { language, t } = useLanguage();
@@ -86,50 +79,24 @@ function TastingCardComponent({
     };
   }, []);
 
-  const speedDialItems: SpeedDialItem[] = [
-    ...(onNewNote
-      ? [{ id: 'new-note', label: t('newNote'), icon: <Plus size={18} />, onClick: onNewNote }]
-      : []),
-    ...(hasAiKey
-      ? [
-          {
-            id: 'ai-analysis',
-            label: t('aiAssistantTitle'),
-            icon: <Sparkles size={18} />,
-            onClick: () => setIsHeaderScanModalOpen(true),
-          },
-        ]
-      : []),
-    {
-      id: 'export-note',
-      label: t('exportSingleNote'),
-      icon: <Download size={18} />,
-      onClick: () => exportSingleSpiritFile(spirit),
-    },
-    ...(onDelete
-      ? [
-          {
-            id: 'delete-note',
-            label: t('deleteTastingNote'),
-            icon: <Trash2 size={18} />,
-            onClick: () => setShowDeleteModal(true),
-            destructive: true,
-          },
-        ]
-      : []),
-  ];
-
   return (
-    <div className={cn('parchment rounded-xl overflow-hidden animate-fade-in shadow-md', className)}>
-      
-      {/* Section 1: Dynamic Banner Header with Gear Page Actions Dropdown & Subtle Auto-Save Status */}
-      <TastingHeaderSection
-        spirit={spirit}
-        saved={saved}
-        displayName={displayName}
-        subtitleLocation={subtitleLocation}
+    <div className="flex flex-col w-full">
+      <TastingCardToolbar
+        onExport={() => exportSingleSpiritFile(spirit)}
+        onRequestDelete={onDelete ? () => setShowDeleteModal(true) : undefined}
+        language={language}
         t={t}
       />
+
+      <div className={cn('parchment rounded-xl overflow-hidden animate-fade-in shadow-md', className)}>
+        {/* Banner Header with Subtle Auto-Save Status */}
+        <TastingHeaderSection
+          spirit={spirit}
+          saved={saved}
+          displayName={displayName}
+          subtitleLocation={subtitleLocation}
+          t={t}
+        />
 
       <div className="p-4 sm:p-6 flex flex-col gap-6 sm:gap-8">
 
@@ -232,27 +199,7 @@ function TastingCardComponent({
           );
         }}
       />
-
-      {/* Note action speed dial (replaces the page-level + FAB inside a tasting note) */}
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <>
-            <SpeedDialFab
-              variant="mobile"
-              visible={isFabVisible}
-              items={speedDialItems}
-              triggerLabel={t('cardActionsTitle')}
-              closeLabel={t('close')}
-            />
-            <SpeedDialFab
-              variant="desktop"
-              items={speedDialItems}
-              triggerLabel={t('cardActionsTitle')}
-              closeLabel={t('close')}
-            />
-          </>,
-          document.body
-        )}
+      </div>
     </div>
   );
 }

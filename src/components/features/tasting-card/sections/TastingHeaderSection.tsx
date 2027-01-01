@@ -16,7 +16,7 @@ interface TastingHeaderSectionProps {
 
 /**
  * Clean, immersive title banner of the tasting note (no action chrome).
- * Export & delete live at the end of the note in `TastingNoteActions`.
+ * Note-level actions (export, delete) live in `TastingCardToolbar` above the card.
  */
 export function TastingHeaderSection({
   spirit,
