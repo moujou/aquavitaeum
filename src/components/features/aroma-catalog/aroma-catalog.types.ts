@@ -17,6 +17,8 @@ import type { Language } from '@/lib/i18n/translations';
 
 export interface AromaCatalogViewProps {
   journals: JournalWithStats[];
+  /** Optional preloaded reactive spirit list from useJournals to avoid redundant IndexedDB reads on mount. */
+  preloadedSpirits?: Spirit[];
   searchQuery?: string;
   isCreateOpen: boolean;
   onOpenCreate: () => void;

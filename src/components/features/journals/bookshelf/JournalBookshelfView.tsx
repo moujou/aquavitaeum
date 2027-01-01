@@ -161,6 +161,8 @@ export function JournalBookshelfView({
                     <img
                       src={journal.coverImage}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none"
                       draggable={false}
                     />
@@ -190,7 +192,7 @@ export function JournalBookshelfView({
                     )}
 
                     {!isSelectMode && (
-                      <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity [@media(hover:none)]:hidden">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -223,13 +225,13 @@ export function JournalBookshelfView({
                 {/* Title segment: full-width, flush with the cover, separated by a fine hairline */}
                 <div className="ml-3.5 bg-[var(--parchment-bg)] border-t border-[var(--parchment-border)] px-4 py-3 text-left">
                   <h3
-                    className="font-display font-bold text-base text-[var(--sepia-text)] group-hover:text-[var(--brass-accent)] transition-colors leading-snug line-clamp-2 break-words"
+                    className="font-editorial font-bold text-base text-[var(--sepia-text)] group-hover:text-[var(--brass-accent)] transition-colors leading-snug line-clamp-2 break-words"
                     title={journal.name}
                   >
                     {journal.name}
                   </h3>
                   {journal.description && (
-                    <p className="font-body text-xs text-[var(--sepia-muted)] italic line-clamp-2 leading-relaxed mt-0.5">
+                    <p className="font-editorial text-xs text-[var(--sepia-muted)] italic line-clamp-2 leading-relaxed mt-0.5">
                       {journal.description}
                     </p>
                   )}

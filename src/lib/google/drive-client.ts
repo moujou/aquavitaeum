@@ -301,3 +301,54 @@ export class DriveClient implements DriveClientInterface {
     return created.id;
   }
 }
+
+export interface DriveUserProfile {
+  displayName: string;
+  photoUrl?: string;
+}
+
+const TRUSTED_GOOGLE_AVATAR_HOST = /^([a-z0-9-]+\.)?(googleusercontent\.com|google\.com)$/i;
+
+function sanitizeGooglePhotoUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return undefined;
+    if (!TRUSTED_GOOGLE_AVATAR_HOST.test(parsed.hostname)) return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Fetches only the signed-in user's display name and avatar photo URL from Drive's `about`
+ * endpoint using the existing `drive.file` access token (no email requested, no extra scope).
+ * Returns `null` silently on any error so sync is never impacted.
+ */
+export async function fetchDriveUserProfile(token: string): Promise<DriveUserProfile | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(
+      'https://www.googleapis.com/drive/v3/about?fields=user(displayName,photoLink)',
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      user?: { displayName?: unknown; photoLink?: unknown };
+    };
+    const displayName =
+      typeof data.user?.displayName === 'string' ? data.user.displayName.trim() : '';
+    if (!displayName) return null;
+    const photoUrl = sanitizeGooglePhotoUrl(data.user?.photoLink);
+    return { displayName, ...(photoUrl ? { photoUrl } : {}) };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}

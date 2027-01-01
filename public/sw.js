@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aquavitaeum-cache-v8';
+const CACHE_NAME = 'aquavitaeum-cache-v9';
 
 const isLocalhost = Boolean(
   self.location.hostname === 'localhost' ||
@@ -53,34 +53,53 @@ if (isLocalhost) {
     );
   });
 
-  // Fetch event: Network-first fallback to Cache with dynamic caching
+  const isImmutableAsset = (pathname) =>
+    pathname.includes('/_next/static/') ||
+    pathname.includes('/icons/') ||
+    pathname.endsWith('/favicon.svg') ||
+    pathname.endsWith('/favicon.ico') ||
+    pathname.endsWith('/apple-touch-icon.png');
+
+  const putIfCacheable = (request, response) => {
+    if (response && response.status === 200 && response.type === 'basic') {
+      const copy = response.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  };
+
+  // Fetch event:
+  // - Cache-First for content-hashed /_next/static/* chunks, fonts & icons (instant ~5ms startup)
+  // - Stale-While-Revalidate for HTML shell / other GET requests (instant launch + background update)
   self.addEventListener('fetch', (event) => {
-    // Only handle HTTP/HTTPS (ignore chrome-extension, etc.)
     if (!event.request.url.startsWith(self.location.origin)) {
       return;
     }
-
-    // Avoid intercepting POST requests (like API syncs)
     if (event.request.method !== 'GET') {
       return;
     }
 
+    const url = new URL(event.request.url);
+
+    if (isImmutableAsset(url.pathname)) {
+      event.respondWith(
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((response) => putIfCacheable(event.request, response));
+        })
+      );
+      return;
+    }
+
+    // Stale-While-Revalidate for app shell / HTML navigations
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          // If valid response, clone and store it in cache
-          if (response && response.status === 200 && response.type === 'basic') {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          // If network request fails, look in cache
-          return caches.match(event.request);
-        })
+      caches.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((response) => putIfCacheable(event.request, response))
+          .catch(() => cached);
+
+        return cached || networkFetch;
+      })
     );
   });
 }

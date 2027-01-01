@@ -88,7 +88,7 @@ describe('JournalBookshelfView', () => {
     const titleEl = screen.getByText('Extremely Long Book Title That Will Wrap Into Multiple Lines');
     expect(titleEl.className).toContain('break-words');
     expect(titleEl.className).toContain('line-clamp-2');
-    expect(titleEl.className).toContain('font-display');
+    expect(titleEl.className).toContain('font-editorial');
 
     // Ruby spine is rendered for journal 2
     const rubySpines = container.querySelectorAll('[class*="bg-[var(--spine-ruby)]"]');

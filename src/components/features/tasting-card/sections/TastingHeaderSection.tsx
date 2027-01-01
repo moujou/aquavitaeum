@@ -71,17 +71,17 @@ export function TastingHeaderSection({
       </div>
 
       {spirit.spiritType && (
-        <span className="font-display text-xs sm:text-sm uppercase font-semibold tracking-[0.2em] text-[var(--brass-light)]">
+        <span className="font-editorial text-xs sm:text-sm uppercase font-semibold tracking-[0.2em] text-[var(--brass-light)]">
           {spirit.spiritType}
         </span>
       )}
 
-      <h1 className="font-display text-xl sm:text-2xl lg:text-3xl font-bold uppercase tracking-wide text-[var(--fab-text)] leading-tight w-full max-w-4xl mx-auto break-words px-1">
+      <h1 className="font-editorial text-xl sm:text-2xl lg:text-3xl font-bold uppercase tracking-wide text-[var(--fab-text)] leading-tight w-full max-w-4xl mx-auto break-words px-1">
         {displayName}
       </h1>
 
       {subtitleLocation && (
-        <p className="font-display text-xs sm:text-sm uppercase tracking-[0.15em] text-[var(--brass-light)] font-medium w-full max-w-3xl mx-auto break-words px-1">
+        <p className="font-editorial text-xs sm:text-sm uppercase tracking-[0.15em] text-[var(--brass-light)] font-medium w-full max-w-3xl mx-auto break-words px-1">
           {subtitleLocation}
         </p>
       )}

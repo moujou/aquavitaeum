@@ -20,25 +20,38 @@ import { removeTombstone } from '@/lib/sync-tombstones';
 import { deleteSpiritTransactional } from '@/lib/repositories/spirit-repository';
 import { STORAGE_KEYS } from '@/lib/storage-keys';
 
-export function useSpiritCollection(activeJournalId: string | null) {
+interface ScopedSpiritsResult {
+  journalId: string;
+  spirits: Spirit[];
+}
+
+export function useSpiritCollection(
+  activeJournalId: string | null,
+  preloadedSpirits?: Spirit[]
+) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingNewSpirit, setPendingNewSpirit] = useState<Spirit | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<SpiritType | 'All'>('All');
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // Reactive Dexie live query scoped to the active journal (no module-level mutable cache singleton)
-  const liveSpirits = useLiveQuery(async () => {
-    if (!activeJournalId) return [] as Spirit[];
+  const hasPreloaded = activeJournalId !== null && preloadedSpirits !== undefined;
+
+  // Reactive Dexie live query scoped to the active journal.
+  // Skips redundant IndexedDB disk reads when the root `useJournals` live query
+  // already holds the reactive, up-to-date spirit list for this journal in memory.
+  // Tags every result with its `journalId` so switching journals never flashes a stale empty list.
+  const liveResult = useLiveQuery(async (): Promise<ScopedSpiritsResult | null> => {
+    if (!activeJournalId || hasPreloaded) return null;
     try {
       const localSpirits = await db.spirits.where('journalId').equals(activeJournalId).toArray();
       localSpirits.sort((a, b) => (b.dateTasted || '').localeCompare(a.dateTasted || ''));
-      return localSpirits;
+      return { journalId: activeJournalId, spirits: localSpirits };
     } catch (err) {
       console.warn('Aqua Vitaeum: Failed to load spirits from IndexedDB.', err);
-      return [] as Spirit[];
+      return { journalId: activeJournalId, spirits: [] };
     }
-  }, [activeJournalId, refreshTick]);
+  }, [activeJournalId, hasPreloaded, refreshTick]);
 
   // Listen to remote sync completions (useful when tests or external actors trigger events)
   useEffect(() => {
@@ -55,18 +68,35 @@ export function useSpiritCollection(activeJournalId: string | null) {
     };
   }, []);
 
+  const hasLiveForActiveJournal =
+    activeJournalId !== null &&
+    liveResult !== null &&
+    liveResult !== undefined &&
+    liveResult.journalId === activeJournalId;
+
+  const baseSpirits = useMemo(() => {
+    if (!activeJournalId) return [];
+    if (hasPreloaded) return preloadedSpirits;
+    if (hasLiveForActiveJournal) return liveResult.spirits;
+    return [];
+  }, [activeJournalId, hasPreloaded, preloadedSpirits, hasLiveForActiveJournal, liveResult]);
+
   const effectiveSpirits = useMemo(() => {
-    const list = liveSpirits ?? [];
     if (
       pendingNewSpirit &&
       pendingNewSpirit.journalId === activeJournalId &&
-      !list.some((s) => s.id === pendingNewSpirit.id)
+      !baseSpirits.some((s) => s.id === pendingNewSpirit.id)
     ) {
-      return [pendingNewSpirit, ...list];
+      return [pendingNewSpirit, ...baseSpirits];
     }
-    return list;
-  }, [liveSpirits, pendingNewSpirit, activeJournalId]);
-  const isLoading = activeJournalId !== null && liveSpirits === undefined && !pendingNewSpirit;
+    return baseSpirits;
+  }, [baseSpirits, pendingNewSpirit, activeJournalId]);
+
+  const isLoading =
+    activeJournalId !== null &&
+    !hasPreloaded &&
+    !hasLiveForActiveJournal &&
+    !pendingNewSpirit;
 
   // Derive effective selectedId cleanly without redundant setState loops
   const resolvedSelectedId = useMemo(() => {

@@ -238,11 +238,11 @@ export function JournalLandingHeader({
       {/* Subtle Journal Context: Name & Description */}
       {!isSelectMode && journal && (
         <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 mb-2 min-w-0">
-          <h2 className="font-display font-bold text-sm sm:text-base text-[var(--foreground)] tracking-wide truncate shrink-0">
+          <h2 className="font-editorial font-bold text-sm sm:text-base text-[var(--foreground)] tracking-wide truncate shrink-0">
             {journal.name}
           </h2>
           {journal.description && (
-            <p className="font-body text-[11px] sm:text-xs text-[var(--sepia-muted)] italic truncate max-w-xl">
+            <p className="font-editorial text-[11px] sm:text-xs text-[var(--sepia-muted)] italic truncate max-w-xl">
               {journal.description}
             </p>
           )}

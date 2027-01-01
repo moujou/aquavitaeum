@@ -39,6 +39,8 @@ export default function Home() {
 
   const {
     journals,
+    allSpirits,
+    spiritsByJournal,
     isLoading: isLoadingJournals,
     createJournal,
     renameJournal,
@@ -64,6 +66,11 @@ export default function Home() {
     onSetGlobalSearch: setGlobalSearchQuery,
   });
 
+  const preloadedActiveSpirits = useMemo(
+    () => (nav.activeJournalId ? spiritsByJournal?.get(nav.activeJournalId) : undefined),
+    [nav.activeJournalId, spiritsByJournal]
+  );
+
   const {
     spirits,
     activeSpirit,
@@ -73,7 +80,7 @@ export default function Home() {
     handleNewNoteFromScan,
     handleSave,
     handleDelete,
-  } = useSpiritCollection(nav.activeJournalId);
+  } = useSpiritCollection(nav.activeJournalId, preloadedActiveSpirits);
 
   // Sync deferred spirit selection triggered by popstate / cross-journal search
   useEffect(() => {
@@ -227,6 +234,7 @@ export default function Home() {
             <div id="aroma-catalog-scroll" className={VIEW_SCROLL_CLASS}>
               <AromaCatalogView
                 journals={journals}
+                preloadedSpirits={allSpirits}
                 searchQuery={globalSearchQuery}
                 isCreateOpen={isCreateAromaModalOpen}
                 onOpenCreate={() => setIsCreateAromaModalOpen(true)}

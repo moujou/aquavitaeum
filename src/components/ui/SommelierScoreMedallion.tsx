@@ -218,7 +218,7 @@ export function SommelierScoreMedallion({
         {/* ================= TEXT ZWISCHEN DEN RINGEN ================= */}
         {/* Oben: AQUA VITAEUM (Groß & Präsent) */}
         <text
-          fontFamily="'Playfair Display', Georgia, serif"
+          fontFamily="var(--font-playfair), 'Playfair Display', Georgia, serif"
           fontWeight="bold"
           fontSize="31"
           letterSpacing="9"
@@ -297,7 +297,7 @@ export function SommelierScoreMedallion({
             <text
               x="250"
               y="135"
-              fontFamily="'Playfair Display', Georgia, serif"
+              fontFamily="var(--font-playfair), 'Playfair Display', Georgia, serif"
               fontWeight="bold"
               fontSize="13"
               letterSpacing="1.5"
@@ -310,7 +310,7 @@ export function SommelierScoreMedallion({
             <text
               x="250"
               y="164"
-              fontFamily="'Playfair Display', Georgia, serif"
+              fontFamily="var(--font-playfair), 'Playfair Display', Georgia, serif"
               fontWeight="900"
               fontSize="24"
               letterSpacing="2.5"
@@ -387,7 +387,7 @@ export function SommelierScoreMedallion({
         <text
           x="250"
           y={size === 'xs' || size === 'sm' ? '332' : '346'}
-          fontFamily="'Playfair Display', Georgia, serif"
+          fontFamily="var(--font-playfair), 'Playfair Display', Georgia, serif"
           fontWeight="900"
           fontSize={size === 'xs' || size === 'sm' ? '205' : '136'}
           letterSpacing="-1"

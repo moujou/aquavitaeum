@@ -26,7 +26,7 @@ interface NoteListItemProps {
   actions?: React.ReactNode;
 }
 
-export function NoteListItem({
+function NoteListItemComponent({
   spirit,
   onClick,
   isSelectMode = false,
@@ -96,7 +96,7 @@ export function NoteListItem({
       {/* ── 1. Signature Clover Green Top Header Banner (With Right-Aligned Score Medallion) ── */}
       <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--wood-dark)]/80 flex items-center justify-between min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
+          <h3 className="font-editorial text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
             {spirit.name || spirit.distillery || spirit.bottler || 'Untitled Spirit Note'}
           </h3>
         </div>
@@ -116,6 +116,8 @@ export function NoteListItem({
             <img
               src={spirit.thumbnailImage}
               alt={spirit.name}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover p-0 m-0 transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none z-10"
               draggable={false}
             />
@@ -280,3 +282,5 @@ export function NoteListItem({
     </div>
   );
 }
+
+export const NoteListItem = React.memo(NoteListItemComponent);

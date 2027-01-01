@@ -13,6 +13,10 @@ vi.mock('@/lib/google-drive-sync', async (importOriginal) => {
   return {
     ...actual,
     requestGoogleAccessToken: vi.fn().mockResolvedValue('mock-google-access-token-123'),
+    fetchDriveUserProfile: vi.fn().mockResolvedValue({
+      displayName: 'Maurice Connoisseur',
+      photoUrl: 'https://lh3.googleusercontent.com/a/avatar-test',
+    }),
     performGoogleDriveSync: vi.fn().mockResolvedValue({
       pushedSpirits: 1,
       pulledSpirits: 2,
@@ -39,7 +43,7 @@ describe('Google Drive Sync - In-Memory Token & Silent Refresh Lifecycle', () =>
     sessionStorage.clear();
   });
 
-  it('purges legacy persisted OAuth token from localStorage and silently refreshes in memory when enabled', async () => {
+  it('purges legacy persisted OAuth token from localStorage on mount without opening an unsolicited popup', async () => {
     localStorage.setItem(LEGACY_TOKEN_KEY, 'stale-persisted-token');
     localStorage.setItem(ENABLED_KEY, 'true');
     localStorage.setItem(CLIENT_ID_KEY, 'mock-client-id.apps.googleusercontent.com');
@@ -49,11 +53,21 @@ describe('Google Drive Sync - In-Memory Token & Silent Refresh Lifecycle', () =>
     });
 
     await waitFor(() => {
-      expect(result.current.isConnected).toBe(true);
+      // Token MUST NOT remain in localStorage (strict XSS mitigation)
+      expect(localStorage.getItem(LEGACY_TOKEN_KEY)).toBeNull();
     });
 
     expect(result.current.isEnabled).toBe(true);
-    // Token MUST NOT remain in localStorage (strict XSS mitigation)
+    expect(result.current.isConnected).toBe(false);
+    // Must NEVER fire an unsolicited Google Identity Services popup on mount/refresh
+    expect(driveSync.requestGoogleAccessToken).not.toHaveBeenCalled();
+
+    // Explicit user click reconnects using non-forced prompt and syncs in memory
+    await act(async () => {
+      await result.current.connect();
+    });
+
+    expect(result.current.isConnected).toBe(true);
     expect(localStorage.getItem(LEGACY_TOKEN_KEY)).toBeNull();
     expect(driveSync.requestGoogleAccessToken).toHaveBeenCalledWith(
       'mock-client-id.apps.googleusercontent.com',
@@ -74,6 +88,10 @@ describe('Google Drive Sync - In-Memory Token & Silent Refresh Lifecycle', () =>
 
     expect(connectSuccess).toBe(true);
     expect(result.current.isConnected).toBe(true);
+    expect(result.current.sessionExpiresAt).toBeGreaterThan(Date.now());
+    await waitFor(() => {
+      expect(result.current.userProfile?.displayName).toBe('Maurice Connoisseur');
+    });
     expect(localStorage.getItem(LEGACY_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(ENABLED_KEY)).toBe('true');
   });
@@ -96,6 +114,8 @@ describe('Google Drive Sync - In-Memory Token & Silent Refresh Lifecycle', () =>
 
     expect(result.current.isConnected).toBe(false);
     expect(result.current.isEnabled).toBe(false);
+    expect(result.current.sessionExpiresAt).toBeNull();
+    expect(result.current.userProfile).toBeNull();
     expect(localStorage.getItem(LEGACY_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(ENABLED_KEY)).toBe('false');
   });

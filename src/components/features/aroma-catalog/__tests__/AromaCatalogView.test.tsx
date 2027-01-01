@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, within, fireEvent, act, waitFor } from '@testing-library/react';
 import { AromaCatalogView, purgeDeletedAromasFromSpirit } from '../AromaCatalogView';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { createBlankSpirit } from '@/lib/spirit-utils';
@@ -75,7 +75,7 @@ describe('AromaCatalogView Component', () => {
     expect(screen.queryByText(/^Savory$|^Herzhaft$/i)).toBeNull();
   });
 
-  it('hides permanent delete icon in normal mode, keeps a framed edit button, and deletes via Select Mode + ConfirmDialog protection', async () => {
+  it('reveals edit/delete actions only on desktop hover (hidden on touch) and supports deletion via hover ConfirmDialog or Select Mode', async () => {
     registerCustomFlavor({
       id: 'custom_wild_cherry',
       name: 'Wild Cherry Reserve',
@@ -101,15 +101,24 @@ describe('AromaCatalogView Component', () => {
     expect(screen.getByText('Wild Cherry Reserve')).toBeInTheDocument();
     expect(screen.queryByText(/^Custom$|^Eigenes Aroma$/i)).toBeNull();
 
-    // In normal mode, NO permanent delete button is exposed on the row
-    expect(screen.queryByRole('button', { name: /Remove aroma|Aroma entfernen/i })).toBeNull();
-
-    // Framed Edit button works in normal mode
+    // Desktop hover Edit & Delete live in a collapsed hover-only container (hidden on touch devices)
     const editBtn = screen.getByRole('button', { name: /Edit Custom Flavor|Eigenes Aroma bearbeiten/i });
+    const hoverContainer = editBtn.parentElement;
+    expect(hoverContainer?.className).toContain('opacity-0');
+    expect(hoverContainer?.className).toContain('w-0');
+    expect(hoverContainer?.className).toContain('[@media(hover:none)]:hidden');
+
     fireEvent.click(editBtn);
     expect(onOpenCreate).toHaveBeenCalledTimes(1);
 
-    // Enter Select Mode via long-press on the aroma row (500ms)
+    // Desktop hover Delete opens ConfirmDialog (never deletes immediately) and cancelling preserves the aroma
+    const hoverDeleteBtn = screen.getByRole('button', { name: /(Delete|Löschen): Wild Cherry Reserve/i });
+    fireEvent.click(hoverDeleteBtn);
+    expect(screen.getByText(/Delete Aroma\?|Aroma löschen\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$|^Abbrechen$/i }));
+    expect(screen.getByText('Wild Cherry Reserve')).toBeInTheDocument();
+
+    // Enter Select Mode via long-press on the aroma row (500ms, smartphone flow)
     vi.useFakeTimers();
     const rowText = screen.getByText('Wild Cherry Reserve');
     fireEvent.touchStart(rowText);
@@ -532,7 +541,7 @@ describe('AromaCatalogView Component', () => {
     );
 
     // Click the split-footer Delete button inside the Edit Modal
-    const modalDeleteBtn = screen.getByTitle(/^Delete$|^Löschen$/i);
+    const modalDeleteBtn = within(screen.getByRole('dialog')).getByTitle(/^Delete$|^Löschen$/i);
     fireEvent.click(modalDeleteBtn);
 
     // ConfirmDialog is now open; confirm deletion

@@ -31,7 +31,7 @@ interface SpiritCardProps {
   onTouchMove?: () => void;
 }
 
-export function SpiritCard({
+function SpiritCardComponent({
   spirit,
   isSelected,
   onClick,
@@ -105,7 +105,7 @@ export function SpiritCard({
     >
       {/* 1. Signature Clover Green Top Header Banner */}
       <div className="w-full bg-[var(--wood-dark)] px-3 sm:px-3.5 py-2 sm:py-2.5 border-b border-[var(--wood-dark)]/80 flex items-center justify-between min-h-[44px] sm:min-h-[48px] z-10 shrink-0 text-left">
-        <h3 className="flex-1 min-w-0 font-display text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
+        <h3 className="flex-1 min-w-0 font-editorial text-sm sm:text-base font-bold text-[var(--fab-text)] group-hover:text-[var(--brass-light)] transition-colors leading-snug line-clamp-2 break-words tracking-wide">
           {spirit.name || spirit.distillery || spirit.bottler || 'Untitled Spirit Note'}
         </h3>
         {actions}
@@ -117,6 +117,8 @@ export function SpiritCard({
           <img
             src={spirit.thumbnailImage}
             alt={spirit.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover object-center p-0 m-0 transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none"
             draggable={false}
           />
@@ -263,3 +265,5 @@ export function SpiritCard({
     </div>
   );
 }
+
+export const SpiritCard = React.memo(SpiritCardComponent);

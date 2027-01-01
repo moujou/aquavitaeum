@@ -9,7 +9,7 @@ import {
   type MouseEvent,
   type TouchEvent,
 } from 'react';
-import { Edit3, CheckCircle2 } from 'lucide-react';
+import { Edit3, Trash2, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { DraggedAroma, InspectorTarget, UnifiedAromaRow } from './aroma-catalog.types';
 
@@ -20,6 +20,7 @@ interface AromaRowProps {
   isSelected: boolean;
   isDragging: boolean;
   editLabel: string;
+  deleteLabel: string;
   onToggleSelect: (id: string) => void;
   onEnterSelectMode: (id: string) => void;
   onTouchStart: (e: TouchEvent, id: string) => void;
@@ -27,6 +28,7 @@ interface AromaRowProps {
   onCancelLongPress: () => void;
   onInspect: (target: InspectorTarget) => void;
   onEdit: (row: UnifiedAromaRow, catId: string) => void;
+  onRequestDelete: (row: UnifiedAromaRow) => void;
   onDragStartAroma: (dragged: DraggedAroma) => void;
   onDragEndAroma: () => void;
 }
@@ -38,6 +40,7 @@ export const AromaRow = memo(function AromaRow({
   isSelected,
   isDragging,
   editLabel,
+  deleteLabel,
   onToggleSelect,
   onEnterSelectMode,
   onTouchStart,
@@ -45,6 +48,7 @@ export const AromaRow = memo(function AromaRow({
   onCancelLongPress,
   onInspect,
   onEdit,
+  onRequestDelete,
   onDragStartAroma,
   onDragEndAroma,
 }: AromaRowProps) {
@@ -121,7 +125,7 @@ export const AromaRow = memo(function AromaRow({
       }}
       onDragEnd={onDragEndAroma}
       className={cn(
-        'flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[var(--parchment-border)]/50 md:odd:border-r transition-all duration-300 select-none',
+        'group/row flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[var(--parchment-border)]/50 md:odd:border-r transition-all duration-300 select-none',
         isSelectMode
           ? isSelected
             ? 'cursor-pointer rounded-xl border border-[var(--wood-selection)] ring-2 ring-[var(--wood-selection)]/45 shadow-[0_0_25px_rgba(46,148,93,0.35)] scale-[1.015] opacity-100 bg-[var(--pub-bg-panel)] z-20 relative'
@@ -194,18 +198,41 @@ export const AromaRow = memo(function AromaRow({
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(row, catId);
-            }}
-            title={editLabel}
-            aria-label={editLabel}
-            className="h-8 w-9 rounded-lg border border-[var(--parchment-border)] bg-[var(--pub-bg-panel)] hover:bg-[var(--pub-bg-alt)] hover:border-[var(--wood-selection)] text-[var(--sepia-text)] shadow-2xs cursor-pointer transition-all active:scale-95 flex items-center justify-center shrink-0"
+          <div
+            className={cn(
+              'flex items-center gap-1 shrink-0 overflow-hidden w-0 opacity-0 transition-[width,opacity,margin] duration-200',
+              'group-hover/row:w-[60px] group-hover/row:ml-1 group-hover/row:opacity-100',
+              'focus-within:w-[60px] focus-within:ml-1 focus-within:opacity-100',
+              '[@media(hover:none)]:hidden'
+            )}
           >
-            <Edit3 className="w-3.5 h-3.5 text-[var(--sepia-text)]" />
-          </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(row, catId);
+              }}
+              onTouchStart={(e) => e.stopPropagation()}
+              title={editLabel}
+              aria-label={editLabel}
+              className="w-7 h-7 shrink-0 rounded-full border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:border-[var(--wood-selection)] hover:text-[var(--forest-green)] text-[var(--sepia-text)] flex items-center justify-center transition-all cursor-pointer active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brass-accent)]"
+            >
+              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequestDelete(row);
+              }}
+              onTouchStart={(e) => e.stopPropagation()}
+              title={deleteLabel}
+              aria-label={`${deleteLabel}: ${row.name}`}
+              className="w-7 h-7 shrink-0 rounded-full border border-[var(--parchment-border)] bg-[var(--pub-bg-alt)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)] hover:text-[var(--danger-text)] text-[var(--sepia-text)] flex items-center justify-center transition-all cursor-pointer active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brass-accent)]"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         )}
       </div>
     </div>

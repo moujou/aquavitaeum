@@ -92,7 +92,7 @@ export default function AppHeader({
             width={48}
             height={48}
           />
-          <h1 className="font-display text-lg sm:text-xl font-bold text-[var(--foreground)] tracking-wide leading-none">
+          <h1 className="font-editorial text-lg sm:text-xl font-bold text-[var(--foreground)] tracking-wide leading-none">
             {t('appTitle')}
           </h1>
         </button>

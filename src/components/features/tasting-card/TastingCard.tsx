@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { Sparkles } from 'lucide-react';
 import { Spirit } from '@/types/spirit.types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SpiritPhotoCarousel } from '@/components/features/photos/SpiritPhotoCarousel';
-import { SpiritScanModal } from '@/components/features/scanner/SpiritScanModal';
 import { useTastingCardForm } from '@/hooks/useTastingCardForm';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToastActions } from '@/context/ToastContext';
@@ -19,6 +19,11 @@ import { TastingMetadataSection } from './sections/TastingMetadataSection';
 import { TastingFlavorSection } from './sections/TastingFlavorSection';
 import { TastingFinishSection } from './sections/TastingFinishSection';
 import { TastingRatingSection } from './sections/TastingRatingSection';
+
+const SpiritScanModal = dynamic(
+  () => import('@/components/features/scanner/SpiritScanModal').then((m) => m.SpiritScanModal),
+  { ssr: false }
+);
 
 interface TastingCardProps {
   initialSpirit?: Spirit;
@@ -186,19 +191,21 @@ function TastingCardComponent({
         onCancel={() => setShowDeleteModal(false)}
       />
 
-      {/* Header-Triggered Spirit Scan Modal */}
-      <SpiritScanModal
-        isOpen={isHeaderScanModalOpen}
-        onClose={() => setIsHeaderScanModalOpen(false)}
-        onApply={(result, uploadedImage, mode) => {
-          hasModifiedInSessionRef.current = true;
-          applyScanResult(result, uploadedImage, mode);
-          showToast(
-            language === 'DE' ? 'Analyse übernommen' : 'Analysis applied',
-            'success'
-          );
-        }}
-      />
+      {/* Header-Triggered Spirit Scan Modal (chunk loaded lazily only when opened) */}
+      {isHeaderScanModalOpen && (
+        <SpiritScanModal
+          isOpen={isHeaderScanModalOpen}
+          onClose={() => setIsHeaderScanModalOpen(false)}
+          onApply={(result, uploadedImage, mode) => {
+            hasModifiedInSessionRef.current = true;
+            applyScanResult(result, uploadedImage, mode);
+            showToast(
+              language === 'DE' ? 'Analyse übernommen' : 'Analysis applied',
+              'success'
+            );
+          }}
+        />
+      )}
       </div>
     </div>
   );

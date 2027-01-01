@@ -13,8 +13,10 @@ import {
   DriveApiError,
   requestGoogleAccessToken,
   performGoogleDriveSync,
+  fetchDriveUserProfile,
   downloadLocalBackupFile,
   importLocalBackupFile,
+  type DriveUserProfile,
   SyncStats,
 } from '@/lib/google-drive-sync';
 import { DATA_MUTATED_EVENT } from '@/lib/sync-events';
@@ -36,6 +38,10 @@ export interface GoogleDriveSyncContextValue {
   isConnected: boolean;
   isSyncing: boolean;
   lastSyncTime: string | null;
+  /** Epoch ms when the current in-memory OAuth session expires (`null` when disconnected). */
+  sessionExpiresAt: number | null;
+  /** Ephemeral in-memory Google Drive display name & avatar photo (`null` when disconnected; no email). */
+  userProfile: DriveUserProfile | null;
   syncError: string | null;
   syncStats: SyncStats | null;
   clientId: string;
@@ -55,10 +61,12 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     return localStorage.getItem(ENABLED_STORAGE_KEY) === 'true';
   });
 
-  // OAuth Access Token is stored STRICTLY IN-MEMORY ONLY (never persisted to localStorage)
+  // OAuth Access Token & Google Profile are stored STRICTLY IN-MEMORY ONLY (never persisted to localStorage)
   const accessTokenRef = useRef<string | null>(null);
   const tokenExpiresAtRef = useRef<number>(0);
   const [isConnected, setIsConnected] = useState<boolean>(false);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [userProfile, setUserProfile] = useState<DriveUserProfile | null>(null);
 
   const [clientId, setClientId] = useState<string>(() => {
     const envClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
@@ -100,9 +108,38 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     accessTokenRef.current = null;
     tokenExpiresAtRef.current = 0;
     setIsConnected(false);
+    setSessionExpiresAt(null);
+    setUserProfile(null);
   }, []);
 
-  const ensureValidToken = useCallback(async (): Promise<string | null> => {
+  const activateInMemorySession = useCallback((token: string) => {
+    const expiresAt = Date.now() + TOKEN_TTL_MS;
+    accessTokenRef.current = token;
+    tokenExpiresAtRef.current = expiresAt;
+    setIsConnected(true);
+    setSessionExpiresAt(expiresAt);
+
+    // Fetch display name & avatar photo non-blockingly (no email requested, kept strictly in memory)
+    void fetchDriveUserProfile(token).then((profile) => {
+      if (accessTokenRef.current === token && profile) {
+        setUserProfile(profile);
+      }
+    });
+  }, []);
+
+  // Automatically clear in-memory session when its 60-min lifetime expires (no unsolicited popup)
+  useEffect(() => {
+    if (!sessionExpiresAt) return;
+    const remainingMs = sessionExpiresAt - Date.now();
+    if (remainingMs <= 0) {
+      const immediate = setTimeout(clearInMemoryToken, 0);
+      return () => clearTimeout(immediate);
+    }
+    const timer = setTimeout(clearInMemoryToken, remainingMs);
+    return () => clearTimeout(timer);
+  }, [sessionExpiresAt, clearInMemoryToken]);
+
+  const getValidInMemoryToken = useCallback((): string | null => {
     const now = Date.now();
     if (
       accessTokenRef.current &&
@@ -110,27 +147,30 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     ) {
       return accessTokenRef.current;
     }
+    return null;
+  }, []);
 
-    // Attempt silent GIS refresh without popup when user previously enabled sync
-    const idToUse = clientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    if (!idToUse || isRequestingAuthRef.current) {
-      return accessTokenRef.current;
-    }
+  const requestInteractiveToken = useCallback(
+    async (prompt: '' | 'consent'): Promise<string | null> => {
+      const idToUse = clientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+      if (!idToUse || isRequestingAuthRef.current) {
+        return getValidInMemoryToken();
+      }
 
-    isRequestingAuthRef.current = true;
-    try {
-      const freshToken = await requestGoogleAccessToken(idToUse, '');
-      accessTokenRef.current = freshToken;
-      tokenExpiresAtRef.current = Date.now() + TOKEN_TTL_MS;
-      setIsConnected(true);
-      return freshToken;
-    } catch {
-      clearInMemoryToken();
-      return null;
-    } finally {
-      isRequestingAuthRef.current = false;
-    }
-  }, [clientId, clearInMemoryToken]);
+      isRequestingAuthRef.current = true;
+      try {
+        const freshToken = await requestGoogleAccessToken(idToUse, prompt);
+        activateInMemorySession(freshToken);
+        return freshToken;
+      } catch {
+        clearInMemoryToken();
+        return null;
+      } finally {
+        isRequestingAuthRef.current = false;
+      }
+    },
+    [clientId, activateInMemorySession, clearInMemoryToken, getValidInMemoryToken]
+  );
 
   const connect = useCallback(async (): Promise<boolean> => {
     const idToUse = clientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -148,10 +188,10 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     setSyncError(null);
 
     try {
-      const token = await requestGoogleAccessToken(idToUse, 'consent');
-      accessTokenRef.current = token;
-      tokenExpiresAtRef.current = Date.now() + TOKEN_TTL_MS;
-      setIsConnected(true);
+      // Use non-forced prompt when reconnecting a previously enabled Drive sync to minimize friction;
+      // require explicit 'consent' on first-time setup.
+      const token = await requestGoogleAccessToken(idToUse, isEnabled ? '' : 'consent');
+      activateInMemorySession(token);
       setIsEnabled(true);
 
       if (typeof window !== 'undefined') {
@@ -172,7 +212,7 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     } finally {
       isRequestingAuthRef.current = false;
     }
-  }, [clientId]);
+  }, [clientId, isEnabled, activateInMemorySession]);
 
   const disconnect = useCallback(() => {
     clearInMemoryToken();
@@ -187,69 +227,70 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
     }
   }, [clearInMemoryToken]);
 
+  const runSyncWithToken = useCallback(
+    async (token: string): Promise<SyncStats | null> => {
+      setIsSyncing(true);
+      setSyncError(null);
+
+      try {
+        const stats = await performGoogleDriveSync(token);
+        setSyncStats(stats);
+        setLastSyncTime(stats.lastSyncedAt);
+        setIsSyncing(false);
+        return stats;
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[Google Drive Sync Error]', err);
+
+        const isUnauthorized =
+          (err instanceof DriveApiError && err.kind === 'auth') ||
+          message.includes('401') ||
+          message.toLowerCase().includes('unauthorized');
+
+        if (isUnauthorized) {
+          clearInMemoryToken();
+        }
+
+        setSyncError(message);
+        setIsSyncing(false);
+        return null;
+      }
+    },
+    [clearInMemoryToken]
+  );
+
+  // Explicit user-triggered sync: reuses valid in-memory token or requests a fresh one via user click
   const syncNow = useCallback(async (): Promise<SyncStats | null> => {
     if (!isEnabled) return null;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
 
-    const token = await ensureValidToken();
+    const token = getValidInMemoryToken() ?? (await requestInteractiveToken(''));
     if (!token) return null;
 
-    setIsSyncing(true);
-    setSyncError(null);
+    return runSyncWithToken(token);
+  }, [isEnabled, getValidInMemoryToken, requestInteractiveToken, runSyncWithToken]);
 
-    try {
-      const stats = await performGoogleDriveSync(token);
-      setSyncStats(stats);
-      setLastSyncTime(stats.lastSyncedAt);
-      setIsSyncing(false);
-      return stats;
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.error('[Google Drive Sync Error]', err);
+  // Background auto-sync: strictly uses existing in-memory token and NEVER opens unsolicited OAuth popups
+  const runBackgroundSync = useCallback(async (): Promise<SyncStats | null> => {
+    if (!isEnabled) return null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
 
-      const isUnauthorized =
-        (err instanceof DriveApiError && err.kind === 'auth') ||
-        message.includes('401') ||
-        message.toLowerCase().includes('unauthorized');
-
-      if (isUnauthorized) {
-        clearInMemoryToken();
-      }
-
-      setSyncError(message);
-      setIsSyncing(false);
+    const token = getValidInMemoryToken();
+    if (!token) {
+      clearInMemoryToken();
       return null;
     }
-  }, [isEnabled, ensureValidToken, clearInMemoryToken]);
 
-  const syncNowRef = useRef(syncNow);
+    return runSyncWithToken(token);
+  }, [isEnabled, getValidInMemoryToken, clearInMemoryToken, runSyncWithToken]);
+
+  const runBackgroundSyncRef = useRef(runBackgroundSync);
   useEffect(() => {
-    syncNowRef.current = syncNow;
-  }, [syncNow]);
-
-  // Attempt silent reconnection on mount if sync was previously enabled
-  useEffect(() => {
-    if (!isEnabled || isConnected) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    const idToUse = clientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    if (!idToUse) return;
-
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void ensureValidToken().then((token) => {
-        if (!cancelled && token && !isSyncingRef.current) {
-          void syncNowRef.current();
-        }
-      });
-    }, 0);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isEnabled, isConnected, clientId, ensureValidToken]);
+    runBackgroundSyncRef.current = runBackgroundSync;
+  }, [runBackgroundSync]);
 
   // Smart Background Auto-Sync Engine (60s foreground poll, 3m background, plus mutation/online/visibility triggers)
+  // Runs ONLY while an active in-memory OAuth session exists; never triggers unsolicited Google popups on boot or expiry.
   useEffect(() => {
     if (!isEnabled || !isConnected) return;
 
@@ -259,26 +300,26 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         if (!isSyncingRef.current) {
-          void syncNowRef.current();
+          void runBackgroundSyncRef.current();
         }
       }, MUTATION_DEBOUNCE_MS);
     };
 
     const handleVisibilityOrOnline = () => {
       if (document.visibilityState === 'visible' && !isSyncingRef.current) {
-        void syncNowRef.current();
+        void runBackgroundSyncRef.current();
       }
     };
 
     const foregroundInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !isSyncingRef.current) {
-        void syncNowRef.current();
+        void runBackgroundSyncRef.current();
       }
     }, FOREGROUND_POLL_MS);
 
     const backgroundInterval = setInterval(() => {
       if (document.visibilityState !== 'visible' && !isSyncingRef.current) {
-        void syncNowRef.current();
+        void runBackgroundSyncRef.current();
       }
     }, BACKGROUND_POLL_MS);
 
@@ -302,6 +343,8 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
       isConnected,
       isSyncing,
       lastSyncTime,
+      sessionExpiresAt,
+      userProfile,
       syncError,
       syncStats,
       clientId,
@@ -317,6 +360,8 @@ export function GoogleDriveSyncProvider({ children }: { children: React.ReactNod
       isConnected,
       isSyncing,
       lastSyncTime,
+      sessionExpiresAt,
+      userProfile,
       syncError,
       syncStats,
       clientId,
@@ -342,6 +387,8 @@ export function useGoogleDriveSync(): GoogleDriveSyncContextValue {
       isConnected: false,
       isSyncing: false,
       lastSyncTime: null,
+      sessionExpiresAt: null,
+      userProfile: null,
       syncError: null,
       syncStats: null,
       clientId: '',

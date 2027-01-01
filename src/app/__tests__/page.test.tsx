@@ -140,8 +140,8 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     const profileBtns = await screen.findAllByTitle(/You/i);
     fireEvent.click(profileBtns[0]);
 
-    // Verify Profile view content (e.g. settings text)
-    expect(screen.getByText('Language')).toBeInTheDocument();
+    // Verify Profile view content (lazy-loaded chunk resolves asynchronously)
+    expect(await screen.findByText('Language')).toBeInTheDocument();
 
     // 3. Navigate back to overview via the Journals bookshelf tab in bottom nav
     const journalNavBtns = screen.getAllByTitle(/My Journals/i);
@@ -165,7 +165,7 @@ describe('Home Page Component & Multi-Journal Navigation', () => {
     // 2. Open Profile via the Profile icon/tab
     const profileBtns = await screen.findAllByTitle(/You/i);
     fireEvent.click(profileBtns[0]);
-    expect(screen.getByText('Language')).toBeInTheDocument();
+    expect(await screen.findByText('Language')).toBeInTheDocument();
 
     // 3. Toggle Profile OFF by clicking Profile icon again
     fireEvent.click(profileBtns[0]);

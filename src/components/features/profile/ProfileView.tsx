@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useGoogleDriveSync } from '@/hooks/useGoogleDriveSync';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LayoutToggle } from '@/components/ui/LayoutToggle';
@@ -29,7 +30,32 @@ export function ProfileView({
   className,
 }: ProfileViewProps) {
   const { t, language } = useLanguage();
+  const { isConnected, userProfile, sessionExpiresAt } = useGoogleDriveSync();
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Calmly refresh the remaining Google Drive session minutes every 30s while connected
+  useEffect(() => {
+    if (!isConnected || !sessionExpiresAt) return;
+    const syncTick = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => {
+      clearTimeout(syncTick);
+      clearInterval(interval);
+    };
+  }, [isConnected, sessionExpiresAt]);
+
+  const remainingMinutes =
+    isConnected && sessionExpiresAt
+      ? Math.max(1, Math.ceil((sessionExpiresAt - nowMs) / 60_000))
+      : null;
+
+  const activePhotoUrl =
+    isConnected && userProfile?.photoUrl && userProfile.photoUrl !== failedAvatarUrl
+      ? userProfile.photoUrl
+      : null;
+  const displayName = isConnected && userProfile?.displayName ? userProfile.displayName : t('profileTab');
 
   return (
     <div
@@ -43,15 +69,50 @@ export function ProfileView({
         {/* Subtle Ambient Glow (Hidden in dark mode to avoid foggy green halos) */}
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[var(--forest-green)]/10 dark:hidden blur-3xl pointer-events-none" />
 
-        {/* Circular Avatar Placeholder */}
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-[var(--forest-green)]/40 flex items-center justify-center bg-[var(--forest-green)]/10 mx-auto mb-4 shadow-xs text-[var(--forest-green)] relative z-10">
-          <User size={38} className="sm:size-[44px] stroke-[1.5]" />
+        {/* Circular Avatar (Google Drive photo while actively connected; default icon when local/offline) */}
+        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-[var(--forest-green)]/40 flex items-center justify-center bg-[var(--forest-green)]/10 mx-auto mb-4 shadow-xs text-[var(--forest-green)] relative z-10 overflow-hidden">
+          {activePhotoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={activePhotoUrl}
+              alt={displayName}
+              referrerPolicy="no-referrer"
+              onError={() => setFailedAvatarUrl(activePhotoUrl)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <User size={38} className="sm:size-[44px] stroke-[1.5]" />
+          )}
         </div>
 
-        {/* Profile Name & Status */}
-        <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--foreground)] tracking-wide mb-6 relative z-10">
-          {t('profileTab')}
+        {/* Profile Name (Google display name while actively connected; "Du" / "You" when local) */}
+        <h2
+          className={cn(
+            'font-display text-xl sm:text-2xl font-bold text-[var(--foreground)] tracking-wide relative z-10 truncate px-2',
+            remainingMinutes !== null ? 'mb-1' : 'mb-6'
+          )}
+        >
+          {displayName}
         </h2>
+
+        {/* Calm, italic session-remaining subtitle directly below the name while connected */}
+        {remainingMinutes !== null && (
+          <p
+            title={
+              language === 'DE'
+                ? 'Aus Datenschutzgründen bleibt deine Google-Sitzung nur ~60 Min. im Arbeitsspeicher aktiv. Danach einfach erneut verbinden.'
+                : 'For privacy, your Google session stays in memory only (~60 min). Simply reconnect afterwards.'
+            }
+            className="font-body text-xs italic text-[var(--sepia-muted)] mb-6 relative z-10 cursor-help inline-flex items-center gap-1.5"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--forest-green)] shrink-0" aria-hidden="true" />
+            <span>
+              {language === 'DE'
+                ? `Google Drive aktiv · noch ~${remainingMinutes} Min.`
+                : `Google Drive active · ~${remainingMinutes} min left`}
+            </span>
+          </p>
+        )}
 
         {/* Settings Box */}
         <div className="w-full bg-[var(--pub-bg-panel)] border border-[var(--forest-green)]/20 rounded-xl divide-y divide-[var(--parchment-divider)] text-left overflow-hidden shadow-xs relative z-10">
@@ -160,7 +221,7 @@ export function ProfileView({
           </div>
 
           {/* Privacy Guarantee Banner: Always at the very bottom of Profile settings */}
-          <div className="p-3.5 sm:p-4 bg-[var(--forest-green)]/10 border-t border-[var(--forest-green)]/25 flex items-start gap-2.5 text-xs text-[var(--sepia-text)] leading-relaxed">
+          <div className="p-3.5 sm:p-4 bg-[var(--forest-green)]/10 flex items-start gap-2.5 text-xs text-[var(--sepia-text)] leading-relaxed">
             <ShieldCheck size={17} className="text-[var(--forest-green)] shrink-0 mt-0.5" />
             <span>{t('privacyNoteGoogle')}</span>
           </div>

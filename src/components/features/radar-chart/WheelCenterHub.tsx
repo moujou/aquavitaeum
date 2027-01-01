@@ -101,7 +101,7 @@ export function WheelCenterHub({
               x={cx}
               y={cy - 12}
               textAnchor="middle"
-              fontFamily="'Playfair Display', Georgia, serif"
+              fontFamily="var(--font-inter), 'Inter', system-ui, sans-serif"
               fontWeight="bold"
               fontSize="9"
               fill="var(--sepia-muted)"

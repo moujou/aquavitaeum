@@ -134,7 +134,7 @@ export function AiAssistantSettingsSection() {
   const hasActiveKey = Boolean(maskedKey && maskedKey.length > 0);
 
   return (
-    <div className="flex flex-col p-4 sm:p-5 border-t border-[var(--parchment-divider)] transition-colors">
+    <div className="flex flex-col p-4 sm:p-5 transition-colors">
       {/* ── Section Header ── */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3.5 min-w-0">
